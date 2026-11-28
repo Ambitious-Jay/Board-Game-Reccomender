@@ -98,8 +98,12 @@ Suggested structure:
 
 ### 5.1 Source decision (recommended; owner asked to discuss)
 
-- **Primary: a pre-scraped BGG snapshot from Kaggle** (e.g., a dataset with ~22k games and ~19M ratings across ~411k users,
-  published as game info plus mechanics/themes tables plus user ratings). Available immediately, which matters on a
+- **Primary: the Kaggle dataset "Board Game Database from BoardGameGeek" by user threnjen** (listed as ~22k games, ~411k users,
+  ~19M ratings; a main games file with ~47 features plus separate mechanics, themes, designers, artists, and ratings tables;
+  listed in early 2022, so newer games will be missing). The owner downloads it into `data/raw/`.
+  Do NOT confuse it with the Kaggle dataset "BoardGameGeek Reviews" (jvanelteren), which is review-focused and was not chosen.
+  Optional supplement if the snapshot feels too stale: "Ranked Board Game Data from BoardGameGeek" (mattadamhouser, 2023),
+  joined on BGG game ID. Available immediately, which matters on a
   1.5-day timeline. **VERIFY** the exact columns, snapshot date, and license note on the dataset page before relying on it.
 - **In parallel: apply for a BGG XML API token** (manual approval; published reports range from quick to "a few days").
   Use it only to fill gaps (e.g., cover image URLs) and refresh data, not as a runtime dependency.

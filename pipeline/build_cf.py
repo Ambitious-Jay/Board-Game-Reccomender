@@ -12,7 +12,7 @@ import time
 
 import pandas as pd
 
-from cf_lib import PROCESSED, TOP_K, load_ratings, similarity, top_k
+from cf_lib import NEIGHBOR_MIN_RATINGS, PROCESSED, TOP_K, load_ratings, similarity, top_k
 
 
 def main() -> None:
@@ -21,13 +21,15 @@ def main() -> None:
     args = ap.parse_args()
 
     t0 = time.time()
-    games = pd.read_parquet(PROCESSED / "games.parquet", columns=["id", "name"])
+    games = pd.read_parquet(PROCESSED / "games.parquet", columns=["id", "name", "num_ratings"])
     r = load_ratings(games["id"].to_numpy())
     print(f"loaded {r.rating.size:,} ratings from {len(set(r.user_idx)):,} users in {time.time()-t0:.0f}s")
 
     t1 = time.time()
     sim, common = similarity(r, args.method)
-    nb = top_k(sim, common, TOP_K)
+    eligible = games["num_ratings"].to_numpy() >= NEIGHBOR_MIN_RATINGS
+    print(f"games that can be neighbors (>= {NEIGHBOR_MIN_RATINGS} ratings): {int(eligible.sum()):,} of {len(games):,}")
+    nb = top_k(sim, common, TOP_K, eligible)
     print(f"similarity ({args.method}) in {time.time()-t1:.0f}s")
 
     ids = games["id"].to_numpy()
@@ -39,6 +41,7 @@ def main() -> None:
             "n_common": nb["n_common"],
         }
     )
+    out = out[out["sim"] > 0]  # values below 5e-6 round to 0 and carry no signal
     out.to_parquet(PROCESSED / "cf_neighbors.parquet", index=False)
     per_game = out.groupby("game_id").size()
     print(f"wrote {len(out):,} neighbor rows; games with <{TOP_K} neighbors: "

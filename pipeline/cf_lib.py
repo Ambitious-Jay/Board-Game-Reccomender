@@ -27,6 +27,10 @@ LIKE_THRESHOLD = 7.0    # method A only
 SHRINK = 50.0
 MIN_COMMON = 20
 TOP_K = 50
+# Only games with at least this many ratings can be NEIGHBORS (i.e. can be recommended via CF).
+# Every catalog game still gets a neighbor list, so a niche favorite still adds CF signal.
+# Keep this equal to WEIGHTS.minRatingsToRecommend in lib/recommend/weights.ts (check.py verifies it).
+NEIGHBOR_MIN_RATINGS = 100
 
 
 @dataclass
@@ -109,8 +113,11 @@ def similarity(r: Ratings, method: str, chunk: int = 500) -> tuple[np.ndarray, n
     return sim, common
 
 
-def top_k(sim: np.ndarray, common: np.ndarray, k: int = TOP_K) -> pd.DataFrame:
-    """Top-k positive neighbors for each row as a long table (row index space)."""
+def top_k(sim: np.ndarray, common: np.ndarray, k: int = TOP_K, eligible: np.ndarray | None = None) -> pd.DataFrame:
+    """Top-k positive neighbors for each row as a long table (row index space).
+    eligible: optional bool mask over columns; only those games can be neighbors."""
+    if eligible is not None:
+        sim = np.where(eligible[None, :], sim, 0.0).astype(np.float32)
     idx = np.argpartition(-sim, kth=k, axis=1)[:, :k]
     rows = np.repeat(np.arange(sim.shape[0]), k)
     cols = idx.ravel()

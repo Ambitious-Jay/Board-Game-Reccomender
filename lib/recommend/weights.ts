@@ -6,6 +6,11 @@
  */
 
 export const WEIGHTS = {
+  /** Only games with at least this many BGG ratings are recommended. All catalog games can be searched and
+   *  liked. Below ~100 ratings, CF data is thin (see pipeline/build_cf.py). Keep equal to
+   *  NEIGHBOR_MIN_RATINGS in pipeline/cf_lib.py (pipeline/check.py verifies this). */
+  minRatingsToRecommend: 100,
+
   /** Rank weight of the user's i-th game: 1 / rank^exponent, then normalized. 0.5 = 1/sqrt(rank). */
   rankExponent: 0.5,
 

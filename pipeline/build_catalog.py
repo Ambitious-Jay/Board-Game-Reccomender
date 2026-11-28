@@ -24,11 +24,14 @@ OUT = ROOT / "data" / "processed"
 FEATURE_MAPS = ROOT / "lib" / "recommend" / "featureMaps.json"
 
 UNRANKED = 21926  # sentinel value in Rank:* columns meaning "not ranked" (checked in data)
-CATALOG_SIZE = 5000
+# 0 = every ranked base game (owner decision 2026-11-28: search all games; the engine only
+# recommends games with enough ratings, see WEIGHTS.minRatingsToRecommend in weights.ts).
+CATALOG_SIZE = 0
 
 # Bundles / compilations / "game + expansion" editions. Name-based because the data has no type column.
 BUNDLE_PATTERN = re.compile(
-    r"big box|compendium|anthology|collection|expansion|\btrilogy\b|\bbundle\b|\bdeluxe set\b",
+    # "trilogy" was removed: it matched single themed editions (Monopoly/Risk/Stratego "... Trilogy Edition").
+    r"big box|compendium|anthology|\bcollection\b|expansion|\bbundle\b|\bdeluxe set\b",
     re.IGNORECASE,
 )
 # Owner-reviewed overrides. Add BGG ids here after reading excluded_bundles.csv.
@@ -39,6 +42,7 @@ FORCE_KEEP: set[int] = {
     42306,   # Wings of War: WW2 Deluxe set
     8107,    # Risk: The Lord of the Rings Trilogy Edition (themed Risk, one game)
     22551,   # Risk: Star Wars – Original Trilogy Edition (themed Risk, one game)
+    251349,  # Miskatonic University: The Restricted Collection (standalone card game)
 }
 # Compilations the pattern missed (reviewed 2026-11-28).
 FORCE_DROP: set[int] = {
@@ -48,6 +52,14 @@ FORCE_DROP: set[int] = {
     23953,   # Outside the Scope of BGG
     18291,   # Unpublished Prototype
     21804,   # Traditional Card Games
+    # Non-game listings found when the catalog grew to all ranked games (2026-11-28).
+    5985,    # Miscellaneous Game Accessory
+    18785,   # Miscellaneous Game Magazine
+    22427,   # Miscellaneous Game Book
+    18472,   # The Complete Wargames Handbook (book)
+    18342,   # The Best of Board Wargaming (book)
+    10971,   # Board and Table Games from Many Civilizations (book)
+    17821,   # Connection Games (book)
 }
 
 # The 8 BGG domains are Cat:* columns in games.csv. Display names below.
@@ -188,8 +200,9 @@ def main() -> None:
     bundles = ranked[is_bundle].sort_values("Rank:boardgame")
     base = ranked[~is_bundle]
 
-    # 2. Top N by rank.
-    cat = base.sort_values("Rank:boardgame").head(args.size).copy()
+    # 2. Top N by rank (all if --size 0).
+    cat = base.sort_values("Rank:boardgame")
+    cat = (cat.head(args.size) if args.size > 0 else cat).copy()
     cutoff_rank = int(cat["Rank:boardgame"].max())
     bundles_near = bundles[bundles["Rank:boardgame"] <= cutoff_rank]
     OUT.mkdir(parents=True, exist_ok=True)

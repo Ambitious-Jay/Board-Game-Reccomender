@@ -39,18 +39,29 @@ def main() -> None:
                     "count(*) FILTER (WHERE image_url IS NULL), count(*) FILTER (WHERE weight IS NULL), "
                     "count(*) FILTER (WHERE cardinality(mechanics) = 0) FROM games")
         n, null_names, no_img, no_weight, no_mech = cur.fetchone()
-        hard(n == 5000, f"games row count = {n}")
+        hard(n > 20000, f"games row count = {n}")
         hard(null_names == 0, f"games with empty name = {null_names}")
         print(f"INFO games without image={no_img}, without weight={no_weight}, without mechanics={no_mech}")
         cur.execute("SELECT count(*) FILTER (WHERE family IS NOT NULL), count(DISTINCT family) FROM games")
         n_fam, d_fam = cur.fetchone()
-        hard(n_fam > 500, f"games in a series family = {n_fam} ({d_fam} families)")
+        hard(n_fam > 1000, f"games in a series family = {n_fam} ({d_fam} families)")
         cur.execute("SELECT count(*) FROM games WHERE family = 'Pandemic'")
         hard(cur.fetchone()[0] >= 5, "Pandemic series is grouped")
 
         cur.execute("SELECT count(*), count(DISTINCT game_id), min(sim), max(sim) FROM cf_neighbors")
         nn, ng, smin, smax = cur.fetchone()
-        hard(nn == 250000 and ng == 5000, f"cf_neighbors rows = {nn}, games with neighbors = {ng}")
+        hard(nn > 500000 and ng > 20000, f"cf_neighbors rows = {nn}, games with neighbors = {ng}")
+        import re
+        from cf_lib import NEIGHBOR_MIN_RATINGS
+        ts = (ROOT / "lib" / "recommend" / "weights.ts").read_text()
+        m = re.search(r"minRatingsToRecommend:\s*(\d+)", ts)
+        hard(m is not None and int(m.group(1)) == NEIGHBOR_MIN_RATINGS,
+             f"weights.ts minRatingsToRecommend ({m and m.group(1)}) == cf_lib NEIGHBOR_MIN_RATINGS ({NEIGHBOR_MIN_RATINGS})")
+        cur.execute("SELECT count(*) FROM cf_neighbors n JOIN games g ON g.id = n.neighbor_id WHERE g.num_ratings < %s",
+                    (NEIGHBOR_MIN_RATINGS,))
+        hard(cur.fetchone()[0] == 0, "every neighbor has enough ratings to be recommended")
+        cur.execute("SELECT count(*) FROM games WHERE num_ratings >= %s", (NEIGHBOR_MIN_RATINGS,))
+        print(f"INFO recommendable games: {cur.fetchone()[0]}")
         hard(smin > 0 and smax <= 1, f"neighbor sim range = {smin:.4f}..{smax:.4f}")
         cur.execute("SELECT count(*) FROM cf_neighbors WHERE game_id = neighbor_id")
         hard(cur.fetchone()[0] == 0, "no game is its own neighbor")

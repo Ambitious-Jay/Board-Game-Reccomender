@@ -155,7 +155,7 @@ export function recommend(
   // 1. Hard filters, then raw components.
   const rows: { game: Game; content: number; cf: number; fit?: SurveyFit }[] = [];
   for (const game of index.games.values()) {
-    if (exclude.has(game.id) || !passesFilters(game, input.filters, W)) continue;
+    if (exclude.has(game.id) || game.numRatings < W.minRatingsToRecommend || !passesFilters(game, input.filters, W)) continue;
     let cfRaw = 0;
     for (const l of likes) cfRaw += l.w * cf(l.gameId, game.id);
     rows.push({

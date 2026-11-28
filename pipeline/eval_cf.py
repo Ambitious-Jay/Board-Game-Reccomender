@@ -21,13 +21,13 @@ import argparse
 import numpy as np
 import pandas as pd
 
-from cf_lib import PROCESSED, TOP_K, dense_from_topk, load_ratings, similarity, subset_users, top_k
+from cf_lib import NEIGHBOR_MIN_RATINGS, PROCESSED, TOP_K, dense_from_topk, load_ratings, similarity, subset_users, top_k
 
 LIST_SIZE = 10
 HELD_MIN_RATING = 8.0
 
 
-def build_cases(r, test_users: np.ndarray, rng: np.random.Generator):
+def build_cases(r, test_users: np.ndarray, rng: np.random.Generator, eligible: np.ndarray):
     df = pd.DataFrame({"u": r.user_idx, "g": r.game_idx, "x": r.rating})
     df = df[np.isin(df["u"], test_users)]
     df["tie"] = rng.random(len(df))
@@ -35,24 +35,27 @@ def build_cases(r, test_users: np.ndarray, rng: np.random.Generator):
     cases = []
     for u, grp in df.groupby("u", sort=False):
         top = grp.head(LIST_SIZE)
-        eligible = np.flatnonzero(top["x"].to_numpy() >= HELD_MIN_RATING)
-        if eligible.size == 0:
-            continue
-        h = rng.choice(eligible)
         games = top["g"].to_numpy()
+        # The hidden game must be one the site can recommend.
+        can_hide = np.flatnonzero((top["x"].to_numpy() >= HELD_MIN_RATING) & eligible[games])
+        if can_hide.size == 0:
+            continue
+        h = rng.choice(can_hide)
         cases.append((games[h], np.delete(games, h), grp["g"].to_numpy()))
     return cases
 
 
-def evaluate(score_fn, cases, n_games, popularity):
+def evaluate(score_fn, cases, n_games, popularity, eligible):
     hits10 = hits30 = 0
     niche_cut = np.quantile(popularity, 0.9)  # "niche" = hidden game not in the 10% most-rated
     niche_n = niche_hits = 0
     rec_pop, seen = [], np.zeros(n_games, dtype=bool)
     for held, profile, rated in cases:
         s = score_fn(profile).astype(np.float64)
+        hidden_score = s[held]
+        s[~eligible] = -np.inf  # the site only recommends eligible games
         s[rated] = -np.inf
-        s[held] = score_fn(profile)[held]  # the hidden game stays a candidate
+        s[held] = hidden_score  # the hidden game stays a candidate
         top30 = np.argpartition(-s, 30)[:30]
         top30 = top30[np.argsort(-s[top30])]
         hits10 += held in top30[:10]
@@ -69,7 +72,7 @@ def evaluate(score_fn, cases, n_games, popularity):
         "hit@10_niche": round(niche_hits / max(niche_n, 1), 4),
         "niche_cases": niche_n,
         "median_num_ratings_of_recs": int(np.median(rec_pop)),
-        "catalog_coverage_top10": round(seen.mean(), 4),
+        "catalog_coverage_top10": round(seen[eligible].mean(), 4),
     }
 
 
@@ -92,7 +95,8 @@ def main() -> None:
     is_test = np.zeros(r.n_users, dtype=bool)
     is_test[test_users] = True
     train = subset_users(r, ~is_test)
-    cases = build_cases(r, test_users, rng)
+    eligible = games["num_ratings"].to_numpy() >= NEIGHBOR_MIN_RATINGS
+    cases = build_cases(r, test_users, rng, eligible)
     print(f"test users: {n_test}, usable cases: {len(cases)}")
 
     w = 1.0 / np.sqrt(np.arange(1, LIST_SIZE))  # ranks 1..9
@@ -100,14 +104,15 @@ def main() -> None:
     results = {}
     for method in ("A", "B"):
         sim, common = similarity(train, method)
-        S = dense_from_topk(top_k(sim, common, TOP_K), n_games)
+        S = dense_from_topk(top_k(sim, common, TOP_K, eligible), n_games)
+        del sim, common
         results[f"CF method {method}"] = evaluate(
-            lambda p, S=S: w[: len(p)] @ S[p], cases, n_games, popularity
+            lambda p, S=S: w[: len(p)] @ S[p], cases, n_games, popularity, eligible
         )
     pop_score = np.log(popularity.astype(float))
-    results["baseline: most rated"] = evaluate(lambda p: pop_score, cases, n_games, popularity)
+    results["baseline: most rated"] = evaluate(lambda p: pop_score, cases, n_games, popularity, eligible)
     bayes = games["bayes_rating"].to_numpy()
-    results["baseline: best bayes rating"] = evaluate(lambda p: bayes, cases, n_games, popularity)
+    results["baseline: best bayes rating"] = evaluate(lambda p: bayes, cases, n_games, popularity, eligible)
 
     out = pd.DataFrame(results).T
     print(out.to_string())

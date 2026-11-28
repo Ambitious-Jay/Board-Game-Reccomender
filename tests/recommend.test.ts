@@ -278,6 +278,17 @@ describe("recommend", () => {
     expect(coop.results.find((x) => x.game.id === 7)!.explanation.surveyMatches).toContain("cooperative play");
   });
 
+  it("never recommends games below the rating threshold, but they can be liked", () => {
+    const niche = mk(60, "Niche Tile Game", { mechanics: ["Set Collection", "Tile Placement"], categories: ["Medieval"], domains: ["Family"], numRatings: 40 });
+    const nicheFan = mk(61, "Niche Favorite", { mechanics: ["Cooperative Game", "Hand Management"], numRatings: 35 });
+    const idx = buildCatalogIndex([...GAMES, niche, nicheFan]);
+    const r = recommend(idx, [], { likes: TILE_FAN });
+    expect(ids(r)).not.toContain(60); // near-perfect content match, but too few ratings
+    const r2 = recommend(idx, [], { likes: [...COOP_FAN, { gameId: 61, rank: 4 }] });
+    expect(r2.warnings.join(" ")).not.toContain("not in catalog");
+    expect(r2.results.length).toBeGreaterThan(0);
+  });
+
   it("warns about unknown and too few games", () => {
     const r = recommend(INDEX, [], { likes: [{ gameId: 1, rank: 1 }, { gameId: 12345, rank: 2 }] });
     expect(r.warnings.some((w) => w.includes("not in catalog"))).toBe(true);

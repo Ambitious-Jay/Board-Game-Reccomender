@@ -44,6 +44,10 @@ FORCE_KEEP: set[int] = {
 FORCE_DROP: set[int] = {
     293959,  # Men of Iron Battles Tri-pack (three games in one box)
     236239,  # Battles of the American Revolution Tri-pack (three games)
+    # BGG placeholder listings, not games (found 2026-11-28 in engine demo).
+    23953,   # Outside the Scope of BGG
+    18291,   # Unpublished Prototype
+    21804,   # Traditional Card Games
 }
 
 # The 8 BGG domains are Cat:* columns in games.csv. Display names below.
@@ -135,6 +139,33 @@ def check_feature_map_labels(spec_all: dict, mechanics: set, categories: set, do
         raise SystemExit("featureMaps.json uses labels not in the data:\n  " + "\n  ".join(bad))
 
 
+SERIES_MIN_SHARE = 0.5  # ASSUMPTION: share of members whose name contains the family's key word
+
+
+def family_key_word(family: str) -> str:
+    """'Ticket to Ride (Official)' -> 'ticket'; 'Exit – The Gam' -> 'exit'; 'Carcassonn' -> 'carcassonn'."""
+    head = re.split(r"\(|–|-|/|:", family, maxsplit=1)[0].strip().lower()
+    words = [w for w in re.findall(r"[\w!']+", head) if w not in {"the", "a", "an"}]
+    return words[0] if words else ""
+
+
+def series_families(g: pd.DataFrame) -> dict[str, bool]:
+    """Decide which values of the Family column are game SERIES (Pandemic, Codenames) and which are
+    publisher lines or collections (e.g. 'Two-player games (Kosmos)', 'Alea Big Box').
+    The scraped data keeps one family per game and cuts some names short, so match on the key word
+    as a name prefix-of-word: a series if >= SERIES_MIN_SHARE of members (whole dataset) contain it."""
+    result = {}
+    for fam, names in g.dropna(subset=["Family"]).groupby("Family")["Name"]:
+        key = family_key_word(fam)
+        if len(key) < 3 or len(names) < 2:
+            result[fam] = False
+            continue
+        pattern = re.compile(r"\b" + re.escape(key), re.IGNORECASE)
+        share = names.map(lambda n: bool(pattern.search(n))).mean()
+        result[fam] = share >= SERIES_MIN_SHARE
+    return result
+
+
 def zero_to_null(s: pd.Series) -> pd.Series:
     return s.where(s > 0).astype("Int64")
 
@@ -177,12 +208,14 @@ def main() -> None:
         [domain_names[r].tolist() for r in domain_flags.to_numpy()], index=domain_flags.index
     )
 
+    is_series = series_families(g)
     ids = cat["BGGId"]
     out = pd.DataFrame(
         {
             "id": ids.astype(int).to_numpy(),
             "name": cat["Name"].str.strip().to_numpy(),
-            "year": cat["YearPublished"].astype("Int64").to_numpy(),
+            # Year 0 means "unknown" in this data (Carrom, Riichi Mahjong, ...); negative years are real (Go, Backgammon).
+            "year": cat["YearPublished"].where(cat["YearPublished"] != 0).astype("Int64").to_numpy(),
             "min_players": zero_to_null(cat["MinPlayers"]).to_numpy(),
             "max_players": zero_to_null(cat["MaxPlayers"]).to_numpy(),
             # MfgPlaytime == ComMaxPlaytime in every row (checked), so use Com* for both ends.
@@ -200,6 +233,8 @@ def main() -> None:
             ],
             "domains": domain_lists.reindex(ids).to_numpy(),
             "image_url": cat["ImagePath"].where(cat["ImagePath"].notna(), None).to_numpy(),
+            # Only game series (see series_families); publisher lines become NULL.
+            "family": cat["Family"].map(lambda f: f if isinstance(f, str) and is_series.get(f) else None).to_numpy(),
         }
     )
     # A min above the max is a data error; swap so ranges are valid.
@@ -224,6 +259,12 @@ def main() -> None:
 
     print(f"ranked games: {len(ranked)}, bundles matched: {len(bundles)}, catalog: {len(out)}")
     print(f"catalog rank range: 1..{cutoff_rank}")
+    fams = cat["Family"].dropna()
+    kept, dropped = sorted({f for f in fams if is_series.get(f)}), sorted({f for f in fams if not is_series.get(f)})
+    print(f"families in catalog: {len(kept)} series kept ({int(out['family'].notna().sum())} games), "
+          f"{len(dropped)} publisher lines / collections set to NULL")
+    pd.DataFrame({"family": kept + dropped, "series": [True] * len(kept) + [False] * len(dropped)}).to_csv(
+        OUT / "families.csv", index=False)
     print(f"bundles excluded inside that range ({len(bundles_near)}), see data/processed/excluded_bundles.csv:")
     for _, r in bundles_near.iterrows():
         print(f"  {r['BGGId']:>7}  rank {r['Rank:boardgame']:>5}  {r['Name']}")

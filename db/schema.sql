@@ -1,7 +1,7 @@
 -- Catalog tables (Tier 0). Loaded by pipeline/seed.py; safe to run more than once.
 -- Account tables (saved_games, survey_answers, dismissals, feedback) come in Tier 2.
 -- Changes from PLAN.md section 6: added `domains`, dropped `thumb_url` (the dataset has only one
--- image size), added `dataset_meta`.
+-- image size), added `dataset_meta` and `family`.
 
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
 
@@ -26,6 +26,9 @@ CREATE TABLE IF NOT EXISTS games (
   trait_luck    real    NOT NULL,
   trait_social  real    NOT NULL
 );
+
+-- Added 2026-11-28: game series key (e.g. 'Pandemic'), NULL for games not in a series.
+ALTER TABLE games ADD COLUMN IF NOT EXISTS family text;
 
 CREATE INDEX IF NOT EXISTS games_name_trgm ON games USING gin (name gin_trgm_ops);
 

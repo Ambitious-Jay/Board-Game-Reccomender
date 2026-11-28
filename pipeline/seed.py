@@ -23,7 +23,7 @@ PROCESSED = ROOT / "data" / "processed"
 GAME_COLS = [
     "id", "name", "year", "min_players", "max_players", "min_playtime", "max_playtime",
     "weight", "avg_rating", "bayes_rating", "num_ratings", "rank",
-    "mechanics", "categories", "domains", "image_url",
+    "mechanics", "categories", "domains", "image_url", "family",
     "trait_coop", "trait_luck", "trait_social",
 ]
 META = {

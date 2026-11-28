@@ -13,7 +13,11 @@ Next.js App Router + TypeScript + Tailwind, Postgres on Neon (via Vercel), Pytho
 - Before saying a task is done: run `npm run build` and any tests, and report results.
 
 ## Commands
-(fill in after scaffolding: dev, build, test)
+(fill in after scaffolding: dev, build)
+- `npm test` — Vitest unit tests for lib/recommend (synthetic catalog, no BGG data)
+- `npm run typecheck` — tsc --noEmit
+- `npm run demo:recommend [-- --debug]` — run the engine on hand-made profiles against the real catalog
+  (needs data/processed/engine_fixture.json from `pipeline/export_fixture.py`)
 
 Data pipeline (run from repo root; setup once: `python3 -m venv pipeline/.venv && pipeline/.venv/bin/pip install -r pipeline/requirements.txt`):
 - `pipeline/.venv/bin/python pipeline/build_catalog.py` — data/raw → data/processed/games.parquet (traits from lib/recommend/featureMaps.json)

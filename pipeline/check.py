@@ -42,6 +42,11 @@ def main() -> None:
         hard(n == 5000, f"games row count = {n}")
         hard(null_names == 0, f"games with empty name = {null_names}")
         print(f"INFO games without image={no_img}, without weight={no_weight}, without mechanics={no_mech}")
+        cur.execute("SELECT count(*) FILTER (WHERE family IS NOT NULL), count(DISTINCT family) FROM games")
+        n_fam, d_fam = cur.fetchone()
+        hard(n_fam > 500, f"games in a series family = {n_fam} ({d_fam} families)")
+        cur.execute("SELECT count(*) FROM games WHERE family = 'Pandemic'")
+        hard(cur.fetchone()[0] >= 5, "Pandemic series is grouped")
 
         cur.execute("SELECT count(*), count(DISTINCT game_id), min(sim), max(sim) FROM cf_neighbors")
         nn, ng, smin, smax = cur.fetchone()

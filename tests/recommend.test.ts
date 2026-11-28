@@ -83,8 +83,16 @@ describe("filters", () => {
     expect(passesFilters(g, { maxComplexity: 2.5 })).toBe(true); // 2.7 <= 2.75
     expect(passesFilters(g, { maxComplexity: 2.4 })).toBe(false);
   });
-  it("unknown values pass", () => {
-    expect(passesFilters(mk(98, "y", { maxPlayers: null, weight: null }), { playerCount: 12, maxComplexity: 1 })).toBe(true);
+  it("unknown complexity and playtime pass", () => {
+    expect(passesFilters(mk(98, "y", { weight: null, maxPlaytime: null, minPlaytime: null }), { maxComplexity: 1, maxPlaytime: 10 })).toBe(true);
+  });
+  it("unknown max players means max = min; unknown both fails a player filter", () => {
+    const twoP = mk(97, "Duo", { minPlayers: 2, maxPlayers: null });
+    expect(passesFilters(twoP, { playerCount: 2 })).toBe(true);
+    expect(passesFilters(twoP, { playerCount: 4 })).toBe(false);
+    const unknown = mk(96, "?", { minPlayers: null, maxPlayers: null });
+    expect(passesFilters(unknown, { playerCount: 3 })).toBe(false);
+    expect(passesFilters(unknown, {})).toBe(true);
   });
   it("are applied inside recommend()", () => {
     const r = recommend(INDEX, [], { likes: TILE_FAN, filters: { playerCount: 7 } });

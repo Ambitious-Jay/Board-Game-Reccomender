@@ -13,7 +13,8 @@ Next.js App Router + TypeScript + Tailwind, Postgres on Neon (via Vercel), Pytho
 - Before saying a task is done: run `npm run build` and any tests, and report results.
 
 ## Commands
-(fill in after scaffolding: dev, build)
+- `npm run dev` — Next.js dev server (reads .env.local: DATABASE_URL)
+- `npm run build` / `npm start` — production build / server
 - `npm test` — Vitest unit tests for lib/recommend (synthetic catalog, no BGG data)
 - `npm run typecheck` — tsc --noEmit
 - `npm run demo:recommend [-- --debug]` — run the engine on hand-made profiles against the real catalog

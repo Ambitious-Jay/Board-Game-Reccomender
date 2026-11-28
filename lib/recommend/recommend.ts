@@ -37,12 +37,18 @@ export function rankWeights(likes: RankedGame[], W: Weights = WEIGHTS): (RankedG
   return sorted.map((l, i) => ({ gameId: l.gameId, rank: i + 1, w: raw[i]! / total }));
 }
 
-/** Hard filters, applied before scoring. Unknown values (null) pass. */
+/**
+ * Hard filters, applied before scoring. Unknown playtime/complexity pass.
+ * Player count must be supported by evidence: a missing max means max = min (in this data the
+ * missing-max games are mostly 2-player games such as Kodama Duo); missing both fails the filter.
+ */
 export function passesFilters(g: Game, f: Filters | undefined, W: Weights = WEIGHTS): boolean {
   if (!f) return true;
   if (f.playerCount !== undefined) {
-    if (g.minPlayers !== null && f.playerCount < g.minPlayers) return false;
-    if (g.maxPlayers !== null && f.playerCount > g.maxPlayers) return false;
+    const min = g.minPlayers ?? g.maxPlayers;
+    const max = g.maxPlayers ?? g.minPlayers;
+    if (min === null || max === null) return false;
+    if (f.playerCount < min || f.playerCount > max) return false;
   }
   if (f.maxPlaytime !== undefined) {
     const pt = typicalPlaytime(g);

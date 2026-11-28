@@ -72,10 +72,26 @@ describe("rankWeights", () => {
 
 describe("filters", () => {
   const g = mk(99, "x", { minPlayers: 2, maxPlayers: 4, maxPlaytime: 60, weight: 2.7 });
-  it("player count must be supported", () => {
-    expect(passesFilters(g, { playerCount: 4 })).toBe(true);
-    expect(passesFilters(g, { playerCount: 5 })).toBe(false);
-    expect(passesFilters(g, { playerCount: 1 })).toBe(false);
+  it("a single player count must be supported", () => {
+    expect(passesFilters(g, { minPlayers: 4, maxPlayers: 4 })).toBe(true);
+    expect(passesFilters(g, { minPlayers: 5, maxPlayers: 5 })).toBe(false);
+    expect(passesFilters(g, { minPlayers: 1 })).toBe(false); // one end set = that count
+    expect(passesFilters(g, { maxPlayers: 3 })).toBe(true);
+  });
+  it("a player range needs at least one supported count (ranges overlap)", () => {
+    expect(passesFilters(g, { minPlayers: 2, maxPlayers: 4 })).toBe(true); // game is 2-4
+    expect(passesFilters(g, { minPlayers: 3, maxPlayers: 5 })).toBe(true); // 3 and 4 work
+    expect(passesFilters(g, { minPlayers: 1, maxPlayers: 3 })).toBe(true); // 2 and 3 work
+    expect(passesFilters(g, { minPlayers: 4, maxPlayers: 8 })).toBe(true); // 4 works
+    expect(passesFilters(g, { minPlayers: 5, maxPlayers: 8 })).toBe(false); // none work
+    expect(passesFilters(g, { minPlayers: 1, maxPlayers: 1 })).toBe(false);
+  });
+  it("a playtime range uses the tolerance at both ends", () => {
+    // g plays 60 min. Tolerance 0.25: passes if 0.75*min <= 60 <= 1.25*max.
+    expect(passesFilters(g, { minPlaytime: 80 })).toBe(true); // 60 >= 60
+    expect(passesFilters(g, { minPlaytime: 90 })).toBe(false); // 60 < 67.5
+    expect(passesFilters(g, { minPlaytime: 30, maxPlaytime: 50 })).toBe(true);
+    expect(passesFilters(g, { minPlaytime: 30, maxPlaytime: 45 })).toBe(false);
   });
   it("playtime and complexity allow the tolerance from weights.ts", () => {
     expect(passesFilters(g, { maxPlaytime: 50 })).toBe(true); // 60 <= 50 * 1.25
@@ -88,19 +104,23 @@ describe("filters", () => {
   });
   it("unknown max players means max = min; unknown both fails a player filter", () => {
     const twoP = mk(97, "Duo", { minPlayers: 2, maxPlayers: null });
-    expect(passesFilters(twoP, { playerCount: 2 })).toBe(true);
-    expect(passesFilters(twoP, { playerCount: 4 })).toBe(false);
+    expect(passesFilters(twoP, { minPlayers: 2, maxPlayers: 2 })).toBe(true);
+    expect(passesFilters(twoP, { minPlayers: 4, maxPlayers: 4 })).toBe(false);
     const unknown = mk(96, "?", { minPlayers: null, maxPlayers: null });
-    expect(passesFilters(unknown, { playerCount: 3 })).toBe(false);
+    expect(passesFilters(unknown, { minPlayers: 3, maxPlayers: 3 })).toBe(false);
     expect(passesFilters(unknown, {})).toBe(true);
   });
   it("are applied inside recommend()", () => {
-    const r = recommend(INDEX, [], { likes: TILE_FAN, filters: { playerCount: 7 } });
+    const r = recommend(INDEX, [], { likes: TILE_FAN, filters: { minPlayers: 5, maxPlayers: 7 } });
     expect(r.results.length).toBeGreaterThan(0);
-    for (const x of r.results) expect(x.game.maxPlayers!).toBeGreaterThanOrEqual(7);
+    for (const x of r.results) {
+      // overlap with 5..7: the game supports at least one of 5, 6, 7
+      expect(x.game.minPlayers!).toBeLessThanOrEqual(7);
+      expect(x.game.maxPlayers!).toBeGreaterThanOrEqual(5);
+    }
   });
   it("return an empty result with a warning if nothing passes", () => {
-    const r = recommend(INDEX, [], { likes: TILE_FAN, filters: { playerCount: 50 } });
+    const r = recommend(INDEX, [], { likes: TILE_FAN, filters: { minPlayers: 50 } });
     expect(r.results).toEqual([]);
     expect(r.warnings).toContain("no games pass the filters");
   });

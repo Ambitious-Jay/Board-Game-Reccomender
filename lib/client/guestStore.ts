@@ -56,6 +56,12 @@ function read(): GuestState {
     if (!raw) return memoryFallback;
     const parsed = JSON.parse(raw) as GuestState;
     if (parsed?.version !== 1 || !Array.isArray(parsed.likes)) return memoryFallback;
+    // Migrate the old single-value player filter (saved before ranges existed).
+    const old = parsed.filters as Filters & { playerCount?: number };
+    if (old && typeof old.playerCount === "number") {
+      const { playerCount, ...rest } = old;
+      parsed.filters = { ...rest, minPlayers: playerCount, maxPlayers: playerCount };
+    }
     return { ...EMPTY_STATE, ...parsed, survey: { ...EMPTY_STATE.survey, ...parsed.survey } };
   } catch {
     return memoryFallback;
@@ -121,11 +127,17 @@ export function toEngineSurvey(s: SurveyState): SurveyAnswers {
   };
 }
 
-/** Sensible filter defaults from the survey: group size -> player count, playtime -> max minutes. */
+/** Sensible filter defaults from the survey: group size -> players, session length -> playtime range. */
 export function filtersFromSurvey(s: SurveyState): Filters {
-  const maxByPlaytime: Record<PlaytimePref, number | undefined> = { short: 30, medium: 60, long: 120, epic: undefined };
+  const byPlaytime: Record<PlaytimePref, { minPlaytime?: number; maxPlaytime?: number }> = {
+    short: { maxPlaytime: 30 },
+    medium: { maxPlaytime: 60 },
+    long: { minPlaytime: 60, maxPlaytime: 120 },
+    epic: { minPlaytime: 120 },
+  };
   return {
-    playerCount: s.groupSize,
-    maxPlaytime: s.playtime ? maxByPlaytime[s.playtime] : undefined,
+    minPlayers: s.groupSize,
+    maxPlayers: s.groupSize,
+    ...(s.playtime ? byPlaytime[s.playtime] : {}),
   };
 }

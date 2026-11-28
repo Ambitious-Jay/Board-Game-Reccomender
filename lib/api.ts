@@ -87,13 +87,21 @@ export function parseRecommendRequest(body: unknown): RecommendRequest | string 
     if (typeof b.filters !== "object") return "filters must be an object";
     const f = b.filters as Record<string, unknown>;
     filters = {};
-    if (f.playerCount != null) {
-      if (!isInt(f.playerCount, 1, 30)) return "filters.playerCount must be 1-30";
-      filters.playerCount = f.playerCount;
+    for (const k of ["minPlayers", "maxPlayers"] as const) {
+      if (f[k] == null) continue;
+      if (!isInt(f[k], 1, 30)) return `filters.${k} must be 1-30`;
+      filters[k] = f[k];
     }
-    if (f.maxPlaytime != null) {
-      if (!isInt(f.maxPlaytime, 5, 1000)) return "filters.maxPlaytime must be 5-1000 minutes";
-      filters.maxPlaytime = f.maxPlaytime;
+    for (const k of ["minPlaytime", "maxPlaytime"] as const) {
+      if (f[k] == null) continue;
+      if (!isInt(f[k], 5, 1000)) return `filters.${k} must be 5-1000 minutes`;
+      filters[k] = f[k];
+    }
+    if (filters.minPlayers !== undefined && filters.maxPlayers !== undefined && filters.minPlayers > filters.maxPlayers) {
+      return "filters.minPlayers must not be above filters.maxPlayers";
+    }
+    if (filters.minPlaytime !== undefined && filters.maxPlaytime !== undefined && filters.minPlaytime > filters.maxPlaytime) {
+      return "filters.minPlaytime must not be above filters.maxPlaytime";
     }
     if (f.maxComplexity != null) {
       if (!isNum(f.maxComplexity, 1, 5)) return "filters.maxComplexity must be 1-5";

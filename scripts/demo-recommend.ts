@@ -30,7 +30,7 @@ const PROFILES: { title: string; input: RecommendInput }[] = [
     input: {
       likes: [13, 822, 9209, 148228].map((gameId, i) => ({ gameId, rank: i + 1 })), // Catan, Carcassonne, Ticket to Ride, Splendor
       survey: { coop: 2, luckTolerance: 3, complexity: 2, social: 3, playtime: "medium" },
-      filters: { playerCount: 4 },
+      filters: { minPlayers: 4, maxPlayers: 4 },
     },
   },
   {
@@ -45,7 +45,7 @@ const PROFILES: { title: string; input: RecommendInput }[] = [
     input: {
       likes: [178900, 128882, 39856, 262543].map((gameId, i) => ({ gameId, rank: i + 1 })), // Codenames, Avalon, Dixit, Wavelength
       survey: { coop: 3, luckTolerance: 4, complexity: 1, social: 5, playtime: "short" },
-      filters: { playerCount: 6, maxPlaytime: 45 },
+      filters: { minPlayers: 6, maxPlayers: 6, maxPlaytime: 45 },
     },
   },
 ];

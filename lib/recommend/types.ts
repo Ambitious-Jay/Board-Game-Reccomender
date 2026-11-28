@@ -46,13 +46,18 @@ export interface SurveyAnswers {
   social?: Likert; // 1 = quiet / little interaction, 5 = lots of negotiation and table talk
   playtime?: PlaytimePref;
   aesthetic?: Likert; // 1 = simple/scrappy, 5 = richly detailed. Stored; no scoring effect in v1.
-  groupSize?: number; // used by the UI to pre-fill filters.playerCount, not by scoring
+  groupSize?: number; // used by the UI to pre-fill the player filters, not by scoring
 }
 
 /** Hard request filters (applied before scoring, not after). */
 export interface Filters {
-  playerCount?: number;
-  maxPlaytime?: number; // minutes
+  /** Group sizes: the game must support AT LEAST ONE count from minPlayers to maxPlayers
+   *  (owner decision 2026-11-28). If only one end is set, the game must support that count. */
+  minPlayers?: number;
+  maxPlayers?: number;
+  /** The game's typical playtime (its max playtime) must be in this range, with a tolerance. Minutes. */
+  minPlaytime?: number;
+  maxPlaytime?: number;
   maxComplexity?: number; // BGG weight 1-5
 }
 

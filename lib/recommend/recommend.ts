@@ -39,20 +39,26 @@ export function rankWeights(likes: RankedGame[], W: Weights = WEIGHTS): (RankedG
 
 /**
  * Hard filters, applied before scoring. Unknown playtime/complexity pass.
- * Player count must be supported by evidence: a missing max means max = min (in this data the
- * missing-max games are mostly 2-player games such as Kodama Duo); missing both fails the filter.
+ * Players: the game must support at least one group size in [minPlayers, maxPlayers]. Support must be
+ * shown by the data: a missing game max means max = min (in this data the missing-max games are
+ * mostly 2-player games such as Kodama Duo); missing both fails a player filter.
+ * Playtime: the game's typical playtime must be in [minPlaytime, maxPlaytime], with a tolerance.
  */
 export function passesFilters(g: Game, f: Filters | undefined, W: Weights = WEIGHTS): boolean {
   if (!f) return true;
-  if (f.playerCount !== undefined) {
+  if (f.minPlayers !== undefined || f.maxPlayers !== undefined) {
+    const lo = f.minPlayers ?? f.maxPlayers!;
+    const hi = f.maxPlayers ?? f.minPlayers!;
     const min = g.minPlayers ?? g.maxPlayers;
     const max = g.maxPlayers ?? g.minPlayers;
     if (min === null || max === null) return false;
-    if (f.playerCount < min || f.playerCount > max) return false;
+    if (min > hi || max < lo) return false; // the two ranges must overlap
   }
-  if (f.maxPlaytime !== undefined) {
-    const pt = typicalPlaytime(g);
-    if (pt !== null && pt > f.maxPlaytime * (1 + W.filters.playtimeTolerance)) return false;
+  const pt = typicalPlaytime(g);
+  if (pt !== null) {
+    const tol = W.filters.playtimeTolerance;
+    if (f.maxPlaytime !== undefined && pt > f.maxPlaytime * (1 + tol)) return false;
+    if (f.minPlaytime !== undefined && pt < f.minPlaytime * (1 - tol)) return false;
   }
   if (f.maxComplexity !== undefined && g.weight !== null && g.weight > f.maxComplexity + W.filters.complexityTolerance) {
     return false;

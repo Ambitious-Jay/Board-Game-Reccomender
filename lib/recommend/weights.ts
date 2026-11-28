@@ -78,7 +78,7 @@ export const WEIGHTS = {
 
   /** Hard filter tolerances. */
   filters: {
-    playtimeTolerance: 0.25, // allow max_playtime up to limit * 1.25
+    playtimeTolerance: 0.25, // allow playtime up to max * 1.25 and down to min * 0.75
     complexityTolerance: 0.25, // allow weight up to limit + 0.25
   },
 

@@ -276,6 +276,10 @@ Write original wording (do not copy published instruments). One or two items per
 
 ## 10. Authentication
 
+- **Option to evaluate first:** the Neon-on-Vercel integration offers an optional "Managed Better Auth" service that syncs user
+  profiles to Postgres (the owner will decide at install whether it is turned on). If it is on, read Neon's current Auth docs
+  and judge whether it fits this Next.js app faster than a self-configured library. **VERIFY** its limits, setup, and env vars
+  (the integration may add `NEON_AUTH_BASE_URL`). If it is awkward, fall back to a maintained library below.
 - Email + password via a maintained auth library for Next.js. **VERIFY** current docs for the chosen library and its Postgres adapter.
   Avoid hand-rolling auth or password handling. (OAuth providers add setup time; skip for the demo.)
 - Minimal data collected: email (for login), saved games, survey answers, dismissals. Nothing else.
@@ -313,6 +317,10 @@ if BGG's current terms require it. **VERIFY** current terms. Add a line that thi
 
 1. Create the Vercel project from the Git repo; add Neon via the Vercel Marketplace.
 2. Set env vars (database URL, auth secret, any BGG token if used server-side).
+   The Neon integration sets `DATABASE_URL` (pooled) and `DATABASE_URL_UNPOOLED`. Use the **unpooled** URL for migrations and
+   the bulk seed script, and the pooled one for the running app. Locally, put values in `.env.local` (gitignored); if
+   the integration's "Sensitive" option was left on, `vercel env pull` cannot retrieve them, so copy the connection
+   string from the Neon Console (Connect button) instead. Use the Neon serverless driver (`@neondatabase/serverless`) in the app.
 3. Run migrations, then the seed script to load games and neighbors.
 4. Confirm autocomplete, a full guest flow, and (if built) signup/login/delete on the deployed URL.
 5. Warm the database right before demoing.

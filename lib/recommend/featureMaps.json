@@ -1,0 +1,89 @@
+{
+  "_comment": [
+    "Mechanic/category/domain -> derived trait mapping. ONE source of truth: read by pipeline/build_catalog.py",
+    "(which precomputes trait_* columns) and later by lib/recommend/featureMaps.ts (for explanations).",
+    "Formula per trait: trait = sigmoid(bias + sum(weights of labels the game has) + numeric rules).",
+    "All label names below were checked against data/raw (Kaggle threnjen snapshot, 2022-01-17).",
+    "ASSUMPTION: every number here is the owner's heuristic, not a validated measure. Tune after friend testing."
+  ],
+  "traits": {
+    "trait_coop": {
+      "_comment": "0 = competitive / direct conflict, 1 = fully cooperative. Most games are competitive, so the bias is low.",
+      "bias": -1.4,
+      "mechanics": {
+        "Cooperative Game": 3.5,
+        "Team-Based Game": 1.0,
+        "Semi-Cooperative Game": 1.2,
+        "Communication Limits": 0.4,
+        "Solo / Solitaire Game": 0.3,
+        "Traitor Game": 0.3,
+        "Take That": -0.8,
+        "Player Elimination": -0.6,
+        "Area Majority / Influence": -0.4,
+        "Kill Steal": -0.4
+      },
+      "categories": {
+        "Fighting": -0.3
+      },
+      "domains": {
+        "War": -0.4
+      },
+      "rules": []
+    },
+    "trait_luck": {
+      "_comment": "0 = little randomness decides the outcome, 1 = dice/draws decide a lot.",
+      "bias": -1.0,
+      "mechanics": {
+        "Dice Rolling": 1.2,
+        "Push Your Luck": 1.0,
+        "Roll / Spin and Move": 1.5,
+        "Chit-Pull System": 0.6,
+        "Ratio / Combat Results Table": 0.5,
+        "Re-rolling and Locking": 0.5,
+        "Die Icon Resolution": 0.4,
+        "Stat Check Resolution": 0.4,
+        "Critical Hits and Failures": 0.5,
+        "Random Production": 0.6,
+        "Bingo": 1.0,
+        "Deck, Bag, and Pool Building": 0.3,
+        "Worker Placement": -0.3
+      },
+      "categories": {
+        "Card Game": 0.3
+      },
+      "domains": {
+        "Abstract": -1.5
+      },
+      "rules": []
+    },
+    "trait_social": {
+      "_comment": "0 = quiet / low interaction, 1 = lots of negotiation, bluffing, table talk.",
+      "bias": -1.2,
+      "mechanics": {
+        "Negotiation": 1.5,
+        "Trading": 1.0,
+        "Voting": 0.8,
+        "Betting and Bluffing": 1.0,
+        "Hidden Roles": 1.2,
+        "Traitor Game": 1.0,
+        "Roles with Asymmetric Information": 0.8,
+        "Bribery": 0.8,
+        "Alliances": 0.6,
+        "Player Judge": 0.8,
+        "Storytelling": 0.6,
+        "Real-Time": 0.5,
+        "Team-Based Game": 0.4,
+        "Communication Limits": 0.4,
+        "Deduction": 0.3,
+        "Solo / Solitaire Game": -0.3
+      },
+      "categories": {},
+      "domains": {
+        "Party": 1.5
+      },
+      "rules": [
+        { "field": "max_players", "op": ">=", "value": 6, "weight": 0.4 }
+      ]
+    }
+  }
+}

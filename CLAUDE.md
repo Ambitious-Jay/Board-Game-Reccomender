@@ -13,4 +13,11 @@ Next.js App Router + TypeScript + Tailwind, Postgres on Neon (via Vercel), Pytho
 - Before saying a task is done: run `npm run build` and any tests, and report results.
 
 ## Commands
-(fill in after scaffolding: dev, build, test, seed)
+(fill in after scaffolding: dev, build, test)
+
+Data pipeline (run from repo root; setup once: `python3 -m venv pipeline/.venv && pipeline/.venv/bin/pip install -r pipeline/requirements.txt`):
+- `pipeline/.venv/bin/python pipeline/build_catalog.py` — data/raw → data/processed/games.parquet (traits from lib/recommend/featureMaps.json)
+- `pipeline/.venv/bin/python pipeline/build_cf.py` — CF neighbors (method B default; `--method A` for the 7+ threshold)
+- `pipeline/.venv/bin/python pipeline/eval_cf.py` — offline hold-out test, CF A vs B vs popularity
+- `pipeline/.venv/bin/python pipeline/seed.py` — load into Neon (uses DATABASE_URL_UNPOOLED from .env.local)
+- `pipeline/.venv/bin/python pipeline/check.py` — sanity checks against the database

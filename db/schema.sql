@@ -44,3 +44,32 @@ CREATE TABLE IF NOT EXISTS dataset_meta (
   key    text PRIMARY KEY,
   value  text NOT NULL
 );
+
+-- ---------------------------------------------------------------------------------------------
+-- Account data (Tier 2). Users live in Neon Auth's managed table neon_auth."user" (id uuid).
+-- Deleting a user cascades to every row below (PLAN.md section 6: all user-owned rows cascade).
+-- Games use ON DELETE RESTRICT so a catalog re-seed can never silently drop users' saved games.
+-- ---------------------------------------------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS saved_games (
+  user_id     uuid        NOT NULL REFERENCES neon_auth."user"(id) ON DELETE CASCADE,
+  game_id     integer     NOT NULL REFERENCES games(id) ON DELETE RESTRICT,
+  rank        integer     NOT NULL CHECK (rank BETWEEN 1 AND 10),
+  why_tags    text[]      NOT NULL DEFAULT '{}',
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, game_id)
+);
+
+-- Survey answers, request filters and flags, as one JSON document (validated by the API).
+CREATE TABLE IF NOT EXISTS survey_answers (
+  user_id     uuid        PRIMARY KEY REFERENCES neon_auth."user"(id) ON DELETE CASCADE,
+  answers     jsonb       NOT NULL,
+  updated_at  timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS dismissals (
+  user_id     uuid        NOT NULL REFERENCES neon_auth."user"(id) ON DELETE CASCADE,
+  game_id     integer     NOT NULL REFERENCES games(id) ON DELETE RESTRICT,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, game_id)
+);

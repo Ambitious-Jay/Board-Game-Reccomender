@@ -3,7 +3,7 @@ import { typicalPlaytime } from "./catalog";
 import type { Game, SurveyAnswers } from "./types";
 import type { Weights } from "./weights";
 
-export type SurveyDim = "coop" | "luck" | "complexity" | "social" | "playtime" | "aesthetic";
+export type SurveyDim = "coop" | "luck" | "complexity" | "social" | "playtime";
 
 export interface SurveyFit {
   fit: number; // 0..1, weighted mean over the dimensions that apply
@@ -51,7 +51,6 @@ export function surveyFit(game: Game, s: SurveyAnswers, W: Weights): SurveyFit {
     const target = T.playtimeMinutes[s.playtime];
     dims.playtime = clamp01(1 - Math.abs(Math.log(pt / target)) / T.playtimeLogScale);
   }
-  // Aesthetic: no field in the data measures it (PLAN.md 8.2). Weight is 0 in v1, so it never counts.
 
   let sum = 0;
   let wsum = 0;

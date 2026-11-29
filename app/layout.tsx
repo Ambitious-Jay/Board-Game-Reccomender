@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { AuthNav } from "@/components/AuthNav";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -16,10 +17,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <Link href="/" className="text-lg font-semibold tracking-tight">
               Board Game Recommender
             </Link>
-            <div className="flex gap-5 text-sm text-stone-600">
+            <div className="flex items-center gap-5 text-sm text-stone-600">
               <Link href="/build" className="hover:text-stone-900">1. Your games</Link>
               <Link href="/survey" className="hover:text-stone-900">2. Survey</Link>
               <Link href="/results" className="hover:text-stone-900">3. Results</Link>
+              <AuthNav />
             </div>
           </nav>
         </header>
@@ -34,7 +36,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               , via the Kaggle dataset &ldquo;Board Game Database from BoardGameGeek&rdquo; (threnjen, CC BY-SA 3.0).
               Data snapshot: January 2022, so newer games are missing. Not affiliated with BoardGameGeek.
             </p>
-            <p>A non-commercial class project. Recommendations are computed by our own code; no AI service sees your data.</p>
+            <p>
+              A non-commercial class project. Recommendations are computed by our own code; no AI service sees your data.{" "}
+              <Link href="/privacy" className="underline">
+                Privacy
+              </Link>
+            </p>
           </div>
         </footer>
       </body>

@@ -24,5 +24,5 @@ Data pipeline (run from repo root; setup once: `python3 -m venv pipeline/.venv &
 - `pipeline/.venv/bin/python pipeline/build_catalog.py` — data/raw → data/processed/games.parquet (traits from lib/recommend/featureMaps.json)
 - `pipeline/.venv/bin/python pipeline/build_cf.py` — CF neighbors (method B default; `--method A` for the 7+ threshold)
 - `pipeline/.venv/bin/python pipeline/eval_cf.py` — offline hold-out test, CF A vs B vs popularity
-- `pipeline/.venv/bin/python pipeline/seed.py` — load into Neon (uses DATABASE_URL_UNPOOLED from .env.local)
+- `pipeline/.venv/bin/python pipeline/seed.py [--schema-only]` — apply db/schema.sql and upsert the catalog into Neon (keeps user data; uses DATABASE_URL_UNPOOLED)
 - `pipeline/.venv/bin/python pipeline/check.py` — sanity checks against the database

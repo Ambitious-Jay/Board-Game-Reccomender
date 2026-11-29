@@ -5,7 +5,7 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { FiltersForm } from "@/components/FiltersForm";
 import { ResultCard } from "@/components/ResultCard";
 import type { RecommendRequest, RecommendResponse } from "@/lib/api";
-import { toEngineSurvey, useGuestState } from "@/lib/client/guestStore";
+import { toEngineSurvey, useAppState } from "@/lib/client/appStore";
 import { MIN_LIKES } from "@/lib/recommend/recommend";
 
 const PAGE = 5;
@@ -20,7 +20,7 @@ export default function ResultsPage() {
 
 function Results() {
   const debug = useSearchParams().get("debug") === "1";
-  const [state, update, loaded] = useGuestState();
+  const [state, update, loaded] = useAppState();
   const [data, setData] = useState<RecommendResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);

@@ -51,7 +51,7 @@ const isInt = (v: unknown, min: number, max: number): v is number =>
   typeof v === "number" && Number.isInteger(v) && v >= min && v <= max;
 const isNum = (v: unknown, min: number, max: number): v is number =>
   typeof v === "number" && Number.isFinite(v) && v >= min && v <= max;
-const LIKERT_KEYS = ["coop", "luckTolerance", "complexity", "social", "aesthetic"] as const;
+const LIKERT_KEYS = ["coop", "luckTolerance", "complexity", "social"] as const;
 const PLAYTIMES = ["short", "medium", "long", "epic"];
 
 export function parseRecommendRequest(body: unknown): RecommendRequest | string {

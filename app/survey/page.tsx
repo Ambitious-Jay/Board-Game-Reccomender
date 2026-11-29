@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { FiltersForm } from "@/components/FiltersForm";
 import { Likert } from "@/components/Likert";
 import { MIN_LIKES } from "@/lib/recommend/recommend";
-import { filtersFromSurvey, LIKES_MOST, useGuestState, type SurveyState } from "@/lib/client/guestStore";
+import { filtersFromSurvey, LIKES_MOST, useAppState, type SurveyState } from "@/lib/client/appStore";
 import type { PlaytimePref } from "@/lib/recommend/types";
 
 const PLAYTIME_OPTIONS: { v: PlaytimePref; label: string }[] = [
@@ -15,7 +15,7 @@ const PLAYTIME_OPTIONS: { v: PlaytimePref; label: string }[] = [
 ];
 
 export default function SurveyPage() {
-  const [state, update, loaded] = useGuestState();
+  const [state, update, loaded] = useAppState();
   const router = useRouter();
   const s = state.survey;
 
@@ -103,17 +103,6 @@ export default function SurveyPage() {
             ))}
           </div>
         </fieldset>
-
-        <Likert
-          name="aesthetic"
-          question="How much do components and art matter to you?"
-          left="Simple is fine"
-          right="Rich, detailed production"
-          hint="We store this answer, but our data cannot measure production quality yet, so it does not change results."
-          value={s.aesthetic}
-          onChange={(aesthetic) => setSurvey({ aesthetic })}
-        />
-
         <fieldset className="rounded-lg border border-stone-200 bg-white p-5 shadow-sm">
           <legend className="sr-only">Usual group size</legend>
           <p className="font-medium">How many people (you included) usually play?</p>

@@ -3,10 +3,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { GameSearch } from "@/components/GameSearch";
 import { MAX_LIKES, MIN_LIKES } from "@/lib/recommend/recommend";
-import { useGuestState, WHY_TAGS, type LikedGame } from "@/lib/client/guestStore";
+import { useAppState, WHY_TAGS, type LikedGame } from "@/lib/client/appStore";
 
 export default function BuildPage() {
-  const [state, update, loaded] = useGuestState();
+  const [state, update, loaded] = useAppState();
   const router = useRouter();
   const likes = state.likes;
 

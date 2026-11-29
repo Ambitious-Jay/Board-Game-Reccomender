@@ -60,14 +60,14 @@ export const WEIGHTS = {
   /** Quality prior: bayes rating mapped linearly from [low, high] to [0, 1]. */
   quality: { low: 5.5, high: 8.0 },
 
-  /** Survey dimension weights inside survey_fit. Aesthetic is 0 in v1: no data field measures it. */
+  /** Survey dimension weights inside survey_fit. (No aesthetic dimension: the data cannot measure art
+   *  or production quality, so the owner removed that question on 2026-11-28.) */
   survey: {
     coop: 1.0,
     luck: 1.0,
     complexity: 1.0,
     social: 1.0,
     playtime: 0.7,
-    aesthetic: 0.0,
   },
   /** Survey answer -> target value maps (index 0 = answer 1). */
   surveyTargets: {

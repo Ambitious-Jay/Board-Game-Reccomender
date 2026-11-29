@@ -45,7 +45,6 @@ export interface SurveyAnswers {
   complexity?: Likert; // 1 = very light rules, 5 = very heavy rules
   social?: Likert; // 1 = quiet / little interaction, 5 = lots of negotiation and table talk
   playtime?: PlaytimePref;
-  aesthetic?: Likert; // 1 = simple/scrappy, 5 = richly detailed. Stored; no scoring effect in v1.
   groupSize?: number; // used by the UI to pre-fill the player filters, not by scoring
 }
 

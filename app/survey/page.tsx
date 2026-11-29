@@ -26,7 +26,9 @@ export default function SurveyPage() {
       return { ...st, survey, filters: st.filtersTouched ? st.filters : filtersFromSurvey(survey) };
     });
 
-  if (loaded && state.likes.length < MIN_LIKES) {
+  if (!loaded) return <p className="text-stone-500">Loading…</p>;
+
+  if (state.likes.length < MIN_LIKES) {
     return (
       <div className="rounded-lg border border-stone-200 bg-white p-8 text-center">
         <p>Add at least {MIN_LIKES} games first.</p>

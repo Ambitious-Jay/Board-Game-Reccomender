@@ -110,6 +110,19 @@ function scheduleSave() {
 // ---- init (once per page load) ----
 
 let initStarted = false;
+// Changes made while the state is still loading. Applied on top of the loaded state, then saved;
+// otherwise the loaded state would silently overwrite them (seen on the live site, 2026-11-28).
+let queued: ((s: AppState) => AppState)[] = [];
+
+function finishLoad(patch: Partial<Snapshot> & { state: AppState; mode: Mode }) {
+  const pending = queued;
+  queued = [];
+  const state = pending.reduce((s, fn) => fn(s), patch.state);
+  emit({ ...patch, state });
+  if (pending.length === 0) return;
+  if (patch.mode === "guest") writeGuest(state);
+  else if (patch.mode === "account" && !patch.loadFailed) scheduleSave();
+}
 
 async function init() {
   if (initStarted) return;
@@ -128,7 +141,7 @@ async function init() {
   } catch {
     // auth unreachable: continue as guest
   }
-  if (!user) return emit({ mode: "guest", state: readGuest() });
+  if (!user) return finishLoad({ mode: "guest", state: readGuest() });
 
   const guest = readGuest();
   const guestPending = guest.likes.length > 0 ? guest : null;
@@ -137,18 +150,19 @@ async function init() {
       const res = await fetch("/api/me/state", { cache: "no-store" });
       if (res.ok) {
         const { state } = (await res.json()) as { state: AppState };
-        return emit({ mode: "account", user, state, guestPending });
+        return finishLoad({ mode: "account", user, state, guestPending });
       }
     } catch {
       // retry once
     }
   }
-  emit({ mode: "account", user, loadFailed: true, guestPending });
+  finishLoad({ mode: "account", user, loadFailed: true, guestPending, state: snap.state });
 }
 
 // ---- public API ----
 
 export function updateState(fn: (s: AppState) => AppState) {
+  if (snap.mode === "loading") queued.push(fn);
   const next = fn(snap.state);
   emit({ state: next });
   if (snap.mode === "guest") writeGuest(next);

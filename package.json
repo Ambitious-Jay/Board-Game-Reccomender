@@ -10,7 +10,8 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "demo:recommend": "tsx scripts/demo-recommend.ts",
-    "eval:offline": "tsx scripts/eval-offline.ts"
+    "eval:offline": "tsx scripts/eval-offline.ts",
+    "tune": "tsx scripts/tune-weights.ts"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.5",

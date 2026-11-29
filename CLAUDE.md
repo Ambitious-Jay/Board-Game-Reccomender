@@ -28,5 +28,6 @@ Data pipeline (run from repo root; setup once: `python3 -m venv pipeline/.venv &
 - `pipeline/.venv/bin/python pipeline/check.py` — sanity checks against the database
 - `pipeline/.venv/bin/python pipeline/analyze_feedback.py` — friend-testing report from the anonymous feedback tables
 - `pipeline/.venv/bin/python pipeline/export_eval_cases.py` then `npm run eval:offline` — offline hold-out test of the full engine (content-only / CF-only / hybrid / category variants)
+- `pipeline/.venv/bin/python pipeline/export_tune_cases.py` then `npm run tune` — conservative weight tuning from BGG ratings (input = a user's top 5 games; survey share fixed; halfway step; judged on separate test users). Writes data/processed/tune_result.json
 
 Weight variants for testing: `/results?variant=no-categories` (or `double-categories`, `content-only`, `cf-only`); defined in lib/recommend/weights.ts (VARIANTS). Add `&debug=1` to see score parts.

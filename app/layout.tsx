@@ -27,7 +27,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </header>
         <main className="mx-auto w-full max-w-4xl flex-1 px-6 py-10">{children}</main>
         <footer className="border-t border-stone-200 bg-white">
-          <div className="mx-auto max-w-4xl space-y-1 px-6 py-5 text-xs text-stone-500">
+          <div className="mx-auto flex max-w-4xl items-center gap-6 px-6 py-5 text-xs text-stone-500">
+            {/* Official "Powered by BGG" logo (BGG terms: large enough that the words are legible), shown at
+                its native 200x59 size. Plain <img>: a small local file, nothing to optimize. */}
+            <a href="https://boardgamegeek.com" target="_blank" rel="noreferrer" className="shrink-0">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/powered-by-bgg.png" alt="Powered by BGG" width={200} height={59} />
+            </a>
+            <div className="space-y-1">
             <p>
               Game data from{" "}
               <a href="https://boardgamegeek.com" className="underline" target="_blank" rel="noreferrer">
@@ -42,6 +49,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 Privacy
               </Link>
             </p>
+            </div>
           </div>
         </footer>
       </body>

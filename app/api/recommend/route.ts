@@ -1,6 +1,6 @@
 /** POST /api/recommend — runs the deterministic engine (no AI/LLM calls) on our own data. */
 import { parseRecommendRequest, type RecommendResponse } from "@/lib/api";
-import { recommend, summarizeTraits } from "@/lib/recommend";
+import { recommend, summarizeTraits, weightsFor } from "@/lib/recommend";
 import { getCatalogIndex, getCfEdges } from "@/lib/server/catalog";
 
 export async function POST(request: Request) {
@@ -19,8 +19,9 @@ export async function POST(request: Request) {
     const t1 = performance.now();
     const edges = await getCfEdges([...input.likes.map((l) => l.gameId), ...(input.dismissed ?? [])]);
     const t2 = performance.now();
-    const out = recommend(index, edges, input);
-    const traits = summarizeTraits(index, input.likes);
+    const W = weightsFor(input.variant);
+    const out = recommend(index, edges, input, W);
+    const traits = summarizeTraits(index, input.likes, W);
     const t3 = performance.now();
 
     const response: RecommendResponse = {
@@ -43,6 +44,7 @@ export async function POST(request: Request) {
       sharedTraits: traits.shared.map((t) => t.label),
       candidatesAfterFilters: out.candidatesAfterFilters,
       warnings: out.warnings,
+      variant: input.variant ?? "default",
       ...(input.debug
         ? {
             effectiveWeights: out.effectiveWeights,

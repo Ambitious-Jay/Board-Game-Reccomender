@@ -110,3 +110,23 @@ export const WEIGHTS = {
 };
 
 export type Weights = typeof WEIGHTS;
+
+/**
+ * Named weight variants for testing (PLAN.md section 12, genre over-reliance check). Each variant is a
+ * change on top of WEIGHTS. Choose one with /results?variant=<name>; feedback rows record the variant.
+ * "content-only" and "cf-only" are for the offline hold-out comparison (scripts/eval-offline.ts).
+ */
+export const VARIANTS = {
+  default: {},
+  "no-categories": { content: { ...WEIGHTS.content, categories: 0 } },
+  "double-categories": { content: { ...WEIGHTS.content, categories: WEIGHTS.content.categories * 2 } },
+  "content-only": { components: { ...WEIGHTS.components, cf: 0 } },
+  "cf-only": { components: { ...WEIGHTS.components, content: 0 } },
+} satisfies Record<string, Partial<Weights>>;
+
+export type VariantName = keyof typeof VARIANTS;
+export const VARIANT_NAMES = Object.keys(VARIANTS) as VariantName[];
+
+export function weightsFor(variant: VariantName = "default"): Weights {
+  return { ...WEIGHTS, ...VARIANTS[variant] };
+}

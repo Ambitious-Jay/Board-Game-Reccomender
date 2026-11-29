@@ -73,3 +73,30 @@ CREATE TABLE IF NOT EXISTS dismissals (
   created_at  timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (user_id, game_id)
 );
+
+-- ---------------------------------------------------------------------------------------------
+-- Anonymous testing feedback (Tier 3, PLAN.md section 12). No user id, no email.
+-- One feedback_sessions row per results list (a random id made in the browser), holding the
+-- context needed for analysis: the liked games, survey, filters, weight variant, and the order shown.
+-- ---------------------------------------------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS feedback_sessions (
+  session_id  uuid        PRIMARY KEY,
+  variant     text        NOT NULL,
+  likes       integer[]   NOT NULL,          -- the user's ranked list (game ids, rank order)
+  survey      jsonb       NOT NULL,
+  filters     jsonb       NOT NULL,
+  shown       integer[]   NOT NULL,          -- recommendation ids in the order shown (up to 30)
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS feedback (
+  id                   serial      PRIMARY KEY,
+  session_id           uuid        NOT NULL REFERENCES feedback_sessions(session_id) ON DELETE CASCADE,
+  recommended_game_id  integer     NOT NULL,
+  position             integer     NOT NULL,   -- 1-based position in `shown`
+  response             text        NOT NULL CHECK (response IN ('would_play', 'not_for_me', 'know_and_love', 'know_and_dislike')),
+  created_at           timestamptz NOT NULL DEFAULT now(),
+  updated_at           timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (session_id, recommended_game_id)
+);

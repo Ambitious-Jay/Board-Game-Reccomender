@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import type { RecommendResult } from "@/lib/api";
+import { RESPONSE_LABELS, RESPONSES, type FeedbackResponse } from "@/lib/feedback";
 import { CoverImage } from "./CoverImage";
 
 const range = (a: number | null, b: number | null) => (a === null && b === null ? null : a === b || b === null ? `${a}` : a === null ? `${b}` : `${a}–${b}`);
@@ -18,9 +19,11 @@ interface Props {
   position: number;
   onDismiss: () => void;
   debug: boolean;
+  feedback: FeedbackResponse | null;
+  onFeedback: (r: FeedbackResponse | null) => void;
 }
 
-export function ResultCard({ result, position, onDismiss, debug }: Props) {
+export function ResultCard({ result, position, onDismiss, debug, feedback, onFeedback }: Props) {
   const [open, setOpen] = useState(false);
   const { game: g, explanation: ex, breakdown: b } = result;
   const players = range(g.minPlayers, g.maxPlayers);
@@ -80,6 +83,21 @@ export function ResultCard({ result, position, onDismiss, debug }: Props) {
               )}
             </div>
           )}
+          <div className="mt-3 flex flex-wrap items-center gap-1.5" role="group" aria-label={`Your take on ${g.name}`}>
+            <span className="mr-1 text-xs text-stone-500">Your take (anonymous, helps tuning):</span>
+            {RESPONSES.map((r) => (
+              <button
+                key={r}
+                onClick={() => onFeedback(feedback === r ? null : r)}
+                aria-pressed={feedback === r}
+                className={`rounded-full border px-2.5 py-0.5 text-xs ${
+                  feedback === r ? "border-accent bg-accent text-white" : "border-stone-300 text-stone-600 hover:bg-stone-100"
+                }`}
+              >
+                {RESPONSE_LABELS[r]}
+              </button>
+            ))}
+          </div>
           {debug && b && (
             <table className="mt-3 w-full text-left font-mono text-xs text-stone-600">
               <thead>

@@ -65,6 +65,8 @@ export interface RecommendInput {
   survey?: SurveyAnswers;
   filters?: Filters;
   dismissed?: number[];
+  /** Hidden from results with NO penalty for similar games (used by the offline evaluation). */
+  exclude?: number[];
 }
 
 export interface ComponentWeights {

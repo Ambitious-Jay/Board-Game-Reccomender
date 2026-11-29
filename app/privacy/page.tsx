@@ -29,6 +29,12 @@ export default function PrivacyPage() {
           <strong>Sign-in sessions:</strong> when you sign in, a cookie keeps you signed in. Our sign-in provider records
           the session with your IP address and browser type, and deletes it when you sign out or delete your account.
         </li>
+        <li>
+          <strong>Feedback buttons (optional):</strong> if you rate a recommendation, we store your answer together with
+          the games on your list, your survey answers and filters, and the recommendations that were shown. We do not
+          store your email or account with it, so it is anonymous. For the same reason, we cannot find or delete one
+          person&rsquo;s feedback later.
+        </li>
       </ul>
       <p>We do not ask for your name or any other personal details.</p>
 

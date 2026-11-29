@@ -1,5 +1,6 @@
 /** Request/response shapes shared by the API routes and the client, plus request validation. */
 import type { Explanation, Filters, RankedGame, ScoreBreakdown, ComponentWeights, SurveyAnswers } from "@/lib/recommend/types";
+import { VARIANT_NAMES, type VariantName } from "@/lib/recommend/weights";
 
 export interface GameSummary {
   id: number;
@@ -19,6 +20,7 @@ export interface RecommendRequest {
   filters?: Filters;
   dismissed?: number[];
   debug?: boolean;
+  variant?: VariantName;
 }
 
 export interface ResultGame extends GameSummary {
@@ -41,6 +43,7 @@ export interface RecommendResponse {
   sharedTraits: string[];
   candidatesAfterFilters: number;
   warnings: string[];
+  variant: VariantName;
   effectiveWeights?: ComponentWeights; // only when debug
   timingMs?: { catalog: number; edges: number; engine: number }; // only when debug
 }
@@ -116,5 +119,11 @@ export function parseRecommendRequest(body: unknown): RecommendRequest | string 
     dismissed = b.dismissed as number[];
   }
 
-  return { likes, survey, filters, dismissed, debug: b.debug === true };
+  let variant: VariantName = "default";
+  if (b.variant !== undefined && b.variant !== null) {
+    if (!VARIANT_NAMES.includes(b.variant as VariantName)) return `variant must be one of: ${VARIANT_NAMES.join(", ")}`;
+    variant = b.variant as VariantName;
+  }
+
+  return { likes, survey, filters, dismissed, debug: b.debug === true, variant };
 }

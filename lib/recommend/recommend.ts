@@ -143,7 +143,7 @@ export function recommend(
   if (known.length < MIN_LIKES) warnings.push(`fewer than ${MIN_LIKES} liked games; results will be weak`);
   const likes = rankWeights(known.slice(0, MAX_LIKES), W);
   const dismissed = (input.dismissed ?? []).filter((id) => index.games.has(id));
-  const exclude = new Set([...likes.map((l) => l.gameId), ...dismissed]);
+  const exclude = new Set([...likes.map((l) => l.gameId), ...dismissed, ...(input.exclude ?? [])]);
 
   const hasSurvey = surveyIsUsable(input.survey, W);
   const ew = effectiveWeights(hasSurvey, W);

@@ -9,7 +9,8 @@
     "start": "next start",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "demo:recommend": "tsx scripts/demo-recommend.ts"
+    "demo:recommend": "tsx scripts/demo-recommend.ts",
+    "eval:offline": "tsx scripts/eval-offline.ts"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.5",

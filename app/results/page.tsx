@@ -5,6 +5,8 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { FiltersForm } from "@/components/FiltersForm";
 import { ResultCard } from "@/components/ResultCard";
 import type { RecommendRequest, RecommendResponse } from "@/lib/api";
+import type { FeedbackResponse } from "@/lib/feedback";
+import { VARIANT_NAMES, type VariantName } from "@/lib/recommend/weights";
 import { toEngineSurvey, useAppState } from "@/lib/client/appStore";
 import { MIN_LIKES } from "@/lib/recommend/recommend";
 
@@ -19,9 +21,15 @@ export default function ResultsPage() {
 }
 
 function Results() {
-  const debug = useSearchParams().get("debug") === "1";
+  const params = useSearchParams();
+  const debug = params.get("debug") === "1";
+  const v = params.get("variant") as VariantName | null;
+  const variant: VariantName = v && VARIANT_NAMES.includes(v) ? v : "default";
   const [state, update, loaded] = useAppState();
   const [data, setData] = useState<RecommendResponse | null>(null);
+  // Anonymous feedback: a new random session id for every results list (no account link).
+  const [feedbackSession, setFeedbackSession] = useState<{ id: string; answers: Record<number, FeedbackResponse> } | null>(null);
+  const [feedbackError, setFeedbackError] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [visible, setVisible] = useState(PAGE);
@@ -35,8 +43,9 @@ function Results() {
       filters: state.filters,
       dismissed: state.dismissed,
       debug,
+      variant,
     };
-  }, [loaded, state.likes, state.survey, state.filters, state.dismissed, debug]);
+  }, [loaded, state.likes, state.survey, state.filters, state.dismissed, debug, variant]);
   const requestKey = request ? JSON.stringify(request) : null;
 
   useEffect(() => {
@@ -49,6 +58,7 @@ function Results() {
         const body = await res.json();
         if (!res.ok) throw new Error(body.error ?? `request failed (${res.status})`);
         setData(body as RecommendResponse);
+        setFeedbackSession({ id: crypto.randomUUID(), answers: {} });
       })
       .catch((err: Error) => {
         if (err.name !== "AbortError") setError(err.message);
@@ -77,6 +87,30 @@ function Results() {
     update((s) => ({ ...s, dismissed: s.dismissed.includes(id) ? s.dismissed : [...s.dismissed, id] }));
     setLastDismissed({ id, name });
   };
+  const giveFeedback = (gameId: number, response: FeedbackResponse | null) => {
+    if (!feedbackSession || !data || !request) return;
+    const answers = { ...feedbackSession.answers };
+    if (response) answers[gameId] = response;
+    else delete answers[gameId];
+    setFeedbackSession({ ...feedbackSession, answers });
+    fetch("/api/feedback", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        sessionId: feedbackSession.id,
+        variant,
+        likes: request.likes.map((l) => l.gameId),
+        survey: request.survey ?? {},
+        filters: request.filters ?? {},
+        shown: data.results.map((r) => r.game.id),
+        gameId,
+        response,
+      }),
+    })
+      .then((res) => setFeedbackError(!res.ok))
+      .catch(() => setFeedbackError(true));
+  };
+
   const undoDismiss = () => {
     if (!lastDismissed) return;
     update((s) => ({ ...s, dismissed: s.dismissed.filter((d) => d !== lastDismissed.id) }));
@@ -141,6 +175,15 @@ function Results() {
         </div>
       )}
 
+      {feedbackError && (
+        <p className="mt-4 text-sm text-red-700">Your feedback could not be saved. Try the button again in a moment.</p>
+      )}
+      {variant !== "default" && (
+        <p className="mt-4 rounded-lg bg-amber-50 px-4 py-2 text-sm text-amber-900">
+          Test variant: <span className="font-mono">{variant}</span>
+        </p>
+      )}
+
       {debug && data?.effectiveWeights && (
         <pre className="mt-4 overflow-auto rounded-lg bg-stone-900 p-4 text-xs text-stone-100">
           {JSON.stringify(
@@ -172,7 +215,15 @@ function Results() {
 
       <ol className={`mt-6 space-y-4 transition-opacity ${loading ? "opacity-60" : ""}`}>
         {shown.map((r, i) => (
-          <ResultCard key={r.game.id} result={r} position={i + 1} debug={debug} onDismiss={() => dismiss(r.game.id, r.game.name)} />
+          <ResultCard
+            key={r.game.id}
+            result={r}
+            position={i + 1}
+            debug={debug}
+            onDismiss={() => dismiss(r.game.id, r.game.name)}
+            feedback={feedbackSession?.answers[r.game.id] ?? null}
+            onFeedback={(resp) => giveFeedback(r.game.id, resp)}
+          />
         ))}
       </ol>
 

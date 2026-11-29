@@ -26,7 +26,7 @@ import type {
 } from "./types";
 import { WEIGHTS, type Weights } from "./weights";
 
-export const MIN_LIKES = 3;
+export const MIN_LIKES = 1; // owner decision 2026-11-28: one favorite is enough (was 3)
 export const MAX_LIKES = 10;
 
 /** w_i = 1 / rank^exponent, normalized to sum 1. Ranks are re-numbered 1..n in the given order. */
@@ -140,7 +140,7 @@ export function recommend(
   const warnings: string[] = [];
   const known = input.likes.filter((l) => index.games.has(l.gameId));
   if (known.length < input.likes.length) warnings.push(`${input.likes.length - known.length} liked game(s) not in catalog; ignored`);
-  if (known.length < MIN_LIKES) warnings.push(`fewer than ${MIN_LIKES} liked games; results will be weak`);
+  if (known.length < MIN_LIKES) warnings.push("no liked games in the catalog; results are only popularity and survey");
   const likes = rankWeights(known.slice(0, MAX_LIKES), W);
   const dismissed = (input.dismissed ?? []).filter((id) => index.games.has(id));
   const exclude = new Set([...likes.map((l) => l.gameId), ...dismissed, ...(input.exclude ?? [])]);

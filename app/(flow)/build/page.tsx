@@ -32,7 +32,7 @@ export default function BuildPage() {
     <div>
       <h1 className="text-2xl font-semibold">1. Games you like</h1>
       <p className="mt-2 text-stone-600">
-        Add {MIN_LIKES} to {MAX_LIKES} games and put them in order. Your #1 counts the most.
+        Add 1 to {MAX_LIKES} games. One favorite is enough; with more, put them in order (your #1 counts the most).
       </p>
 
       <div className="mt-6">
@@ -110,7 +110,7 @@ export default function BuildPage() {
       <div className="mt-8 flex items-center justify-between">
         <p className="text-sm text-stone-500">
           {likes.length} of {MAX_LIKES} games
-          {!enough && loaded && ` — add ${MIN_LIKES - likes.length} more to continue`}
+          {!enough && loaded && " — add a game to continue"}
         </p>
         {enough ? (
           <button

@@ -1,12 +1,17 @@
 /**
- * The user's working state (list, survey, filters, dismissals). The same shape is kept in
- * localStorage for guests and in the database for accounts. Shared by client and server.
+ * The user's working state: 1-10 PROFILES, each with its own ranked list, survey, filters and
+ * "not interested" list (e.g. "For me" and "Game night group"), plus which profile is open.
+ * The same shape is kept in localStorage for guests and in the database for accounts.
+ * Shared by client and server.
  */
 import type { GameSummary } from "@/lib/api";
 import type { Filters, Likert, PlaytimePref } from "@/lib/recommend/types";
 
 export const WHY_TAGS = ["Theme", "Strategy", "Luck", "Social", "Art", "Short playtime", "Easy to teach"] as const;
 export const LIKES_MOST = ["Theme", "Strategy", "Social", "Quick to learn"] as const;
+export const MAX_PROFILES = 10;
+export const MAX_PROFILE_NAME = 40;
+export const DEFAULT_PROFILE_NAME = "My games";
 
 export interface LikedGame extends GameSummary {
   whyTags: string[];
@@ -24,8 +29,9 @@ export interface SurveyState {
   likesMost: string[];
 }
 
-export interface AppState {
-  version: 1;
+export interface Profile {
+  id: string; // uuid
+  name: string;
   likes: LikedGame[]; // index 0 = rank 1
   survey: SurveyState;
   surveyDone: boolean;
@@ -34,18 +40,44 @@ export interface AppState {
   dismissed: number[];
 }
 
+export interface AppState {
+  version: 2;
+  profiles: Profile[]; // 1..MAX_PROFILES, in display order
+  activeId: string;
+}
+
+/** Fixed id used only for the very first render (server snapshot); replaced by a random id on load. */
+export const PLACEHOLDER_ID = "00000000-0000-4000-8000-000000000000";
+
+export function newProfile(name: string, id: string = randomId()): Profile {
+  return { id, name, likes: [], survey: { likesMost: [] }, surveyDone: false, filters: {}, filtersTouched: false, dismissed: [] };
+}
+
+export function randomId(): string {
+  return globalThis.crypto.randomUUID();
+}
+
 export const EMPTY_STATE: AppState = {
-  version: 1,
-  likes: [],
-  survey: { likesMost: [] },
-  surveyDone: false,
-  filters: {},
-  filtersTouched: false,
-  dismissed: [],
+  version: 2,
+  profiles: [newProfile(DEFAULT_PROFILE_NAME, PLACEHOLDER_ID)],
+  activeId: PLACEHOLDER_ID,
 };
 
-/** What PUT /api/me/state accepts: games by id only (names come from our catalog). */
-export interface SaveStateBody {
+export function activeProfile(s: AppState): Profile {
+  return s.profiles.find((p) => p.id === s.activeId) ?? s.profiles[0]!;
+}
+
+/** A name that is not used yet: "Profile 2", "Profile 3", ... */
+export function nextProfileName(s: AppState, base = "Profile"): string {
+  const used = new Set(s.profiles.map((p) => p.name));
+  for (let i = s.profiles.length + 1; ; i++) if (!used.has(`${base} ${i}`)) return `${base} ${i}`;
+}
+
+// ---- what PUT /api/me/state accepts: games by id only (names come from our catalog) ----
+
+export interface SaveProfile {
+  id: string;
+  name: string;
   likes: { gameId: number; whyTags: string[] }[];
   survey: SurveyState;
   surveyDone: boolean;
@@ -54,14 +86,24 @@ export interface SaveStateBody {
   dismissed: number[];
 }
 
+export interface SaveStateBody {
+  profiles: SaveProfile[];
+  activeId: string;
+}
+
 export function toSaveBody(s: AppState): SaveStateBody {
   return {
-    likes: s.likes.map((g) => ({ gameId: g.id, whyTags: g.whyTags })),
-    survey: s.survey,
-    surveyDone: s.surveyDone,
-    filters: s.filters,
-    filtersTouched: s.filtersTouched,
-    dismissed: s.dismissed,
+    activeId: s.activeId,
+    profiles: s.profiles.map((p) => ({
+      id: p.id,
+      name: p.name,
+      likes: p.likes.map((g) => ({ gameId: g.id, whyTags: g.whyTags })),
+      survey: p.survey,
+      surveyDone: p.surveyDone,
+      filters: p.filters,
+      filtersTouched: p.filtersTouched,
+      dismissed: p.dismissed,
+    })),
   };
 }
 
@@ -71,13 +113,17 @@ const isInt = (v: unknown, min: number, max: number): v is number =>
   typeof v === "number" && Number.isInteger(v) && v >= min && v <= max;
 const isLikert = (v: unknown): v is Likert => isInt(v, 1, 5);
 const PLAYTIMES: PlaytimePref[] = ["short", "medium", "long", "epic"];
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export function parseSaveBody(body: unknown): SaveStateBody | string {
-  if (typeof body !== "object" || body === null) return "body must be an object";
-  const b = body as Record<string, unknown>;
+function parseProfile(raw: unknown): SaveProfile | string {
+  if (typeof raw !== "object" || raw === null) return "each profile must be an object";
+  const b = raw as Record<string, unknown>;
+  if (typeof b.id !== "string" || !UUID_RE.test(b.id) || b.id === PLACEHOLDER_ID) return "profile id must be a uuid";
+  const name = typeof b.name === "string" ? b.name.trim() : "";
+  if (name.length < 1 || name.length > MAX_PROFILE_NAME) return `profile name must be 1-${MAX_PROFILE_NAME} characters`;
 
   if (!Array.isArray(b.likes) || b.likes.length > 10) return "likes must be an array of at most 10 games";
-  const likes: SaveStateBody["likes"] = [];
+  const likes: SaveProfile["likes"] = [];
   const seen = new Set<number>();
   for (const l of b.likes) {
     const x = l as Record<string, unknown>;
@@ -135,6 +181,8 @@ export function parseSaveBody(body: unknown): SaveStateBody | string {
   }
 
   return {
+    id: b.id.toLowerCase(),
+    name,
     likes,
     survey,
     surveyDone: b.surveyDone === true,
@@ -144,22 +192,61 @@ export function parseSaveBody(body: unknown): SaveStateBody | string {
   };
 }
 
+export function parseSaveBody(body: unknown): SaveStateBody | string {
+  if (typeof body !== "object" || body === null) return "body must be an object";
+  const b = body as Record<string, unknown>;
+  if (!Array.isArray(b.profiles) || b.profiles.length < 1 || b.profiles.length > MAX_PROFILES) {
+    return `profiles must be an array of 1-${MAX_PROFILES}`;
+  }
+  const profiles: SaveProfile[] = [];
+  for (const raw of b.profiles) {
+    const p = parseProfile(raw);
+    if (typeof p === "string") return p;
+    if (profiles.some((q) => q.id === p.id)) return "profile ids must be unique";
+    profiles.push(p);
+  }
+  const activeId = typeof b.activeId === "string" ? b.activeId.toLowerCase() : "";
+  if (!profiles.some((p) => p.id === activeId)) return "activeId must be one of the profiles";
+  return { profiles, activeId };
+}
+
 /**
- * Merge a guest list into an account (PLAN.md section 7): keep the account's games first, then append
- * guest games that are new, up to 10. Survey and filters: the account's if it has answered, else the guest's.
- * Dismissals: union.
+ * Merge a guest's profiles into an account (PLAN.md section 7, extended for profiles): every guest
+ * profile that has games is ADDED as a new profile (new id, name marked as from this browser), up to
+ * MAX_PROFILES. Nothing in the account's existing profiles changes, so lists never get mixed.
+ * Exception: a brand-new account (one profile, no games, no survey) is REPLACED by the guest profiles,
+ * with their names unchanged, and the first one is opened.
  */
 export function mergeGuestIntoAccount(account: AppState, guest: AppState): AppState {
-  const have = new Set(account.likes.map((g) => g.id));
-  const likes = [...account.likes, ...guest.likes.filter((g) => !have.has(g.id))].slice(0, 10);
-  const useGuestSurvey = !account.surveyDone && guest.surveyDone;
-  return {
-    ...account,
-    likes,
-    survey: useGuestSurvey ? guest.survey : account.survey,
-    surveyDone: account.surveyDone || guest.surveyDone,
-    filters: useGuestSurvey ? guest.filters : account.filters,
-    filtersTouched: useGuestSurvey ? guest.filtersTouched : account.filtersTouched,
-    dismissed: [...new Set([...account.dismissed, ...guest.dismissed])],
+  const filled = guest.profiles.filter((g) => g.likes.length > 0);
+  const only = account.profiles[0]!;
+  if (account.profiles.length === 1 && only.likes.length === 0 && !only.surveyDone && filled.length > 0) {
+    const profiles = filled.slice(0, MAX_PROFILES).map((g) => ({ ...g, id: randomId() }));
+    return { ...account, profiles, activeId: profiles[0]!.id };
+  }
+  const used = new Set(account.profiles.map((p) => p.name));
+  const added: Profile[] = [];
+  for (const g of guest.profiles) {
+    if (g.likes.length === 0) continue;
+    if (account.profiles.length + added.length >= MAX_PROFILES) break;
+    let name = g.name.length <= MAX_PROFILE_NAME - 10 ? `${g.name} (guest)` : `${g.name.slice(0, MAX_PROFILE_NAME - 10)} (guest)`;
+    for (let i = 2; used.has(name); i++) name = `${g.name.slice(0, MAX_PROFILE_NAME - 14)} (guest ${i})`;
+    used.add(name);
+    added.push({ ...g, id: randomId(), name });
+  }
+  return { ...account, profiles: [...account.profiles, ...added] };
+}
+
+/** Guest data saved before profiles existed (v1: one list) becomes one profile. */
+export function migrateV1(v1: Omit<Profile, "id" | "name"> & { version: 1 }): AppState {
+  const p: Profile = {
+    ...newProfile(DEFAULT_PROFILE_NAME),
+    likes: v1.likes ?? [],
+    survey: { ...(v1.survey ?? {}), likesMost: v1.survey?.likesMost ?? [] },
+    surveyDone: v1.surveyDone ?? false,
+    filters: v1.filters ?? {},
+    filtersTouched: v1.filtersTouched ?? false,
+    dismissed: v1.dismissed ?? [],
   };
+  return { version: 2, profiles: [p], activeId: p.id };
 }

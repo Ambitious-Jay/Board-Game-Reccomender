@@ -31,7 +31,7 @@ export default function SurveyPage() {
   if (state.likes.length < MIN_LIKES) {
     return (
       <div className="rounded-lg border border-stone-200 bg-white p-8 text-center">
-        <p>Add at least {MIN_LIKES} games first.</p>
+        <p>Add a game you like first.</p>
         <Link href="/build" className="mt-4 inline-block text-accent underline">
           Go to your game list
         </Link>

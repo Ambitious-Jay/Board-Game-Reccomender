@@ -4,7 +4,7 @@ Uses DATABASE_URL_UNPOOLED from .env.local (the pooled URL is for the running ap
 One transaction:
   1. apply db/schema.sql (idempotent),
   2. upsert games from a temp table (existing ids are updated in place),
-  3. delete games that left the catalog, EXCEPT ones still referenced by saved_games/dismissals,
+  3. delete games that left the catalog, EXCEPT ones still referenced by profile_games/profile_dismissals,
   4. replace cf_neighbors,
 then VACUUM FULL the two catalog tables (outside the transaction) to keep the database small.
 Never TRUNCATE games: account tables reference games(id) (ON DELETE RESTRICT).
@@ -87,8 +87,8 @@ def main() -> None:
             cur.execute("""
                 DELETE FROM games g
                 WHERE NOT EXISTS (SELECT 1 FROM games_new n WHERE n.id = g.id)
-                  AND NOT EXISTS (SELECT 1 FROM saved_games s WHERE s.game_id = g.id)
-                  AND NOT EXISTS (SELECT 1 FROM dismissals d WHERE d.game_id = g.id)""")
+                  AND NOT EXISTS (SELECT 1 FROM profile_games s WHERE s.game_id = g.id)
+                  AND NOT EXISTS (SELECT 1 FROM profile_dismissals d WHERE d.game_id = g.id)""")
             removed = cur.rowcount
             cur.execute("SELECT count(*) FROM games g WHERE NOT EXISTS (SELECT 1 FROM games_new n WHERE n.id = g.id)")
             kept_old = cur.fetchone()[0]

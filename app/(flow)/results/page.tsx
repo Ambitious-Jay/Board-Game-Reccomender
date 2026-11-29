@@ -72,7 +72,7 @@ function Results() {
   if (loaded && state.likes.length < MIN_LIKES) {
     return (
       <div className="rounded-lg border border-stone-200 bg-white p-8 text-center">
-        <p>Add at least {MIN_LIKES} games to get recommendations.</p>
+        <p>Add a game you like to get recommendations.</p>
         <Link href="/build" className="mt-4 inline-block text-accent underline">
           Go to your game list
         </Link>
@@ -137,7 +137,10 @@ function Results() {
 
       {data && data.sharedTraits.length > 0 && (
         <p className="mt-4 text-sm text-stone-600">
-          <span className="font-medium">Traits your favorites share:</span> {data.sharedTraits.join(", ")}
+          <span className="font-medium">
+            {state.likes.length === 1 ? `Traits of ${state.likes[0]!.name}:` : "Traits your favorites share:"}
+          </span>{" "}
+          {data.sharedTraits.join(", ")}
         </p>
       )}
 

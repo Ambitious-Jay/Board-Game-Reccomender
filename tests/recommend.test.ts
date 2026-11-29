@@ -292,7 +292,16 @@ describe("recommend", () => {
   it("warns about unknown and too few games", () => {
     const r = recommend(INDEX, [], { likes: [{ gameId: 1, rank: 1 }, { gameId: 12345, rank: 2 }] });
     expect(r.warnings.some((w) => w.includes("not in catalog"))).toBe(true);
-    expect(r.warnings.some((w) => w.includes("fewer than 3"))).toBe(true);
+    expect(r.warnings).toHaveLength(1); // one known game is enough (MIN_LIKES = 1)
+    const none = recommend(INDEX, [], { likes: [{ gameId: 12345, rank: 1 }] });
+    expect(none.warnings.some((w) => w.includes("no liked games"))).toBe(true);
+  });
+
+  it("works with a single favorite", () => {
+    const r = recommend(INDEX, [], { likes: [{ gameId: 4, rank: 1 }] });
+    expect(r.results.length).toBeGreaterThan(0);
+    expect([7, 8]).toContain(r.results[0]!.game.id); // the co-op twins of game 4
+    expect(r.results[0]!.explanation.headline).toMatch(/#1 Outbreak Squad/);
   });
 });
 

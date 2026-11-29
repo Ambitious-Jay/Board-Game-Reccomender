@@ -32,7 +32,7 @@ export const WEIGHTS = {
 
   /** Subtracted if the candidate is in the same series (family) as one of the user's games,
    *  so 4 Pandemic spin-offs do not fill the list of a Pandemic fan. */
-  familyPenalty: 0.15,
+  familyPenalty: 0.25,
 
   /** Sub-weights inside content similarity. Categories below mechanics so genre does not dominate. */
   content: {

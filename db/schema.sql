@@ -1,5 +1,5 @@
 -- Catalog tables (Tier 0). Loaded by pipeline/seed.py; safe to run more than once.
--- Account tables (saved_games, survey_answers, dismissals, feedback) come in Tier 2.
+-- Account tables (profiles, profile_games, profile_dismissals) and feedback tables are below.
 -- Changes from PLAN.md section 6: added `domains`, dropped `thumb_url` (the dataset has only one
 -- image size), added `dataset_meta` and `family`.
 
@@ -46,33 +46,66 @@ CREATE TABLE IF NOT EXISTS dataset_meta (
 );
 
 -- ---------------------------------------------------------------------------------------------
--- Account data (Tier 2). Users live in Neon Auth's managed table neon_auth."user" (id uuid).
--- Deleting a user cascades to every row below (PLAN.md section 6: all user-owned rows cascade).
--- Games use ON DELETE RESTRICT so a catalog re-seed can never silently drop users' saved games.
+-- Account data. Users live in Neon Auth's managed table neon_auth."user" (id uuid).
+-- Each account has 1-10 PROFILES (e.g. "For me", "Game night group"); each profile has its own
+-- ranked games, survey answers, filters and "not interested" list (owner request 2026-11-28).
+-- Deleting a user cascades to its profiles and everything under them (PLAN.md section 6).
+-- Games use ON DELETE RESTRICT so a catalog re-seed can never silently drop saved games.
 -- ---------------------------------------------------------------------------------------------
 
-CREATE TABLE IF NOT EXISTS saved_games (
+CREATE TABLE IF NOT EXISTS profiles (
+  id          uuid        PRIMARY KEY,           -- made by the client, so new profiles have a stable id
   user_id     uuid        NOT NULL REFERENCES neon_auth."user"(id) ON DELETE CASCADE,
+  name        text        NOT NULL CHECK (char_length(name) BETWEEN 1 AND 40),
+  position    integer     NOT NULL,
+  answers     jsonb       NOT NULL DEFAULT '{}'::jsonb,  -- survey, surveyDone, filters, filtersTouched
+  is_active   boolean     NOT NULL DEFAULT false,         -- the profile the user last had open
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  updated_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS profiles_user_id ON profiles (user_id);
+
+CREATE TABLE IF NOT EXISTS profile_games (
+  profile_id  uuid        NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
   game_id     integer     NOT NULL REFERENCES games(id) ON DELETE RESTRICT,
   rank        integer     NOT NULL CHECK (rank BETWEEN 1 AND 10),
   why_tags    text[]      NOT NULL DEFAULT '{}',
   created_at  timestamptz NOT NULL DEFAULT now(),
-  PRIMARY KEY (user_id, game_id)
+  PRIMARY KEY (profile_id, game_id)
 );
 
--- Survey answers, request filters and flags, as one JSON document (validated by the API).
-CREATE TABLE IF NOT EXISTS survey_answers (
-  user_id     uuid        PRIMARY KEY REFERENCES neon_auth."user"(id) ON DELETE CASCADE,
-  answers     jsonb       NOT NULL,
-  updated_at  timestamptz NOT NULL DEFAULT now()
-);
-
-CREATE TABLE IF NOT EXISTS dismissals (
-  user_id     uuid        NOT NULL REFERENCES neon_auth."user"(id) ON DELETE CASCADE,
+CREATE TABLE IF NOT EXISTS profile_dismissals (
+  profile_id  uuid        NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
   game_id     integer     NOT NULL REFERENCES games(id) ON DELETE RESTRICT,
   created_at  timestamptz NOT NULL DEFAULT now(),
-  PRIMARY KEY (user_id, game_id)
+  PRIMARY KEY (profile_id, game_id)
 );
+
+-- Migration from the Tier 2 per-user tables (saved_games, survey_answers, dismissals): copies each
+-- user's data into a "My games" profile, ONLY for users who have no profile yet. That makes it safe
+-- to run again (it never re-adds games a user removed later). The old tables are dropped by a
+-- separate, explicit step after the new code is deployed: db/drop_tier2_account_tables.sql.
+DO $$
+BEGIN
+  IF to_regclass('public.saved_games') IS NOT NULL THEN
+    CREATE TEMP TABLE _migrate_profiles ON COMMIT DROP AS
+      SELECT gen_random_uuid() AS id, u.user_id, COALESCE(sa.answers, '{}'::jsonb) AS answers
+      FROM (SELECT user_id FROM saved_games UNION SELECT user_id FROM survey_answers
+            UNION SELECT user_id FROM dismissals) AS u
+      LEFT JOIN survey_answers sa ON sa.user_id = u.user_id
+      WHERE NOT EXISTS (SELECT 1 FROM profiles p WHERE p.user_id = u.user_id)
+        AND EXISTS (SELECT 1 FROM neon_auth."user" a WHERE a.id = u.user_id);
+    INSERT INTO profiles (id, user_id, name, position, answers, is_active)
+      SELECT id, user_id, 'My games', 1, answers, true FROM _migrate_profiles;
+    INSERT INTO profile_games (profile_id, game_id, rank, why_tags, created_at)
+      SELECT m.id, s.game_id, s.rank, s.why_tags, s.created_at
+      FROM saved_games s JOIN _migrate_profiles m ON m.user_id = s.user_id;
+    INSERT INTO profile_dismissals (profile_id, game_id, created_at)
+      SELECT m.id, d.game_id, d.created_at
+      FROM dismissals d JOIN _migrate_profiles m ON m.user_id = d.user_id;
+    DROP TABLE _migrate_profiles;
+  END IF;
+END $$;
 
 -- ---------------------------------------------------------------------------------------------
 -- Anonymous testing feedback (Tier 3, PLAN.md section 12). No user id, no email.

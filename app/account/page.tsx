@@ -2,10 +2,11 @@
 import Link from "next/link";
 import { useActionState, useEffect, useState } from "react";
 import { deleteAccountAction, signOutAction } from "@/app/auth/actions";
-import { useAccount, useAppState } from "@/lib/client/appStore";
+import { updateRoot, useAccount, useAppState, useProfiles } from "@/lib/client/appStore";
 
 export default function AccountPage() {
-  const [state, update, loaded] = useAppState();
+  const [, , loaded] = useAppState();
+  const { profiles, activeId, switchTo } = useProfiles();
   const { mode, user, loadFailed, guestPending, importGuest, discardGuest } = useAccount();
   const [signingOut, setSigningOut] = useState(false);
   const [delResult, delAction, deleting] = useActionState(deleteAccountAction, null);
@@ -66,12 +67,18 @@ export default function AccountPage() {
       {guestPending && (
         <section className="rounded-lg border border-accent/40 bg-emerald-50 p-5">
           <h2 className="font-medium">This browser has a guest list</h2>
-          <p className="mt-1 text-sm text-stone-700">
-            {guestPending.likes.map((g, i) => `#${i + 1} ${g.name}`).join(", ")}
-          </p>
+          <ul className="mt-1 text-sm text-stone-700">
+            {guestPending.profiles
+              .filter((p) => p.likes.length > 0)
+              .map((p) => (
+                <li key={p.id}>
+                  <span className="font-medium">{p.name}:</span> {p.likes.map((g, i) => `#${i + 1} ${g.name}`).join(", ")}
+                </li>
+              ))}
+          </ul>
           <p className="mt-2 text-sm text-stone-600">
-            Import adds these games after the games already in your account (up to 10), and uses the guest survey
-            if your account has none.
+            Import adds each guest list as a new profile in your account (up to 10 profiles). Your existing profiles do
+            not change.
           </p>
           <div className="mt-4 flex gap-3">
             <button onClick={importGuest} className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-dark">
@@ -85,58 +92,69 @@ export default function AccountPage() {
       )}
 
       <section className={section}>
-        <div className="flex items-center justify-between">
-          <h2 className="font-medium">Your ranked games ({state.likes.length})</h2>
-          <Link href="/build" className="text-sm text-accent underline">
-            Edit, reorder, or remove
-          </Link>
-        </div>
-        {state.likes.length === 0 ? (
-          <p className="mt-2 text-sm text-stone-500">No games yet.</p>
-        ) : (
-          <ol className="mt-3 space-y-1 text-sm">
-            {state.likes.map((g, i) => (
-              <li key={g.id}>
-                <span className="text-stone-400">#{i + 1}</span> {g.name}
-                {g.year !== null && <span className="text-stone-500"> ({g.year})</span>}
-                {g.whyTags.length > 0 && <span className="text-stone-500"> — {g.whyTags.join(", ")}</span>}
-              </li>
-            ))}
-          </ol>
-        )}
-      </section>
-
-      <section className={section}>
-        <div className="flex items-center justify-between">
-          <h2 className="font-medium">Survey</h2>
-          <Link href="/survey" className="text-sm text-accent underline">
-            {state.surveyDone ? "Edit answers" : "Take the survey"}
-          </Link>
-        </div>
-        <p className="mt-2 text-sm text-stone-600">{state.surveyDone ? "Answered." : "Not answered yet."}</p>
-      </section>
-
-      <section className={section}>
-        <h2 className="font-medium">&ldquo;Not interested&rdquo; list</h2>
-        <p className="mt-2 text-sm text-stone-600">
-          {state.dismissed.length === 0
-            ? "Empty."
-            : `${state.dismissed.length} game${state.dismissed.length > 1 ? "s" : ""} hidden from your recommendations.`}
+        <h2 className="font-medium">Your profiles ({profiles.length})</h2>
+        <p className="mt-1 text-sm text-stone-500">
+          Each profile has its own games, survey, filters, and &ldquo;not interested&rdquo; list. Use the profile bar on
+          the list, survey, and results pages to switch, add, rename, or delete profiles.
         </p>
-        {state.dismissed.length > 0 && (
-          <button
-            onClick={() => update((s) => ({ ...s, dismissed: [] }))}
-            className="mt-3 rounded-lg border border-stone-300 px-4 py-2 text-sm hover:bg-stone-100"
-          >
-            Clear the list
-          </button>
-        )}
+        <ul className="mt-4 space-y-4">
+          {profiles.map((p) => (
+            <li key={p.id} className="rounded-md border border-stone-200 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="font-medium">
+                  {p.name} {p.id === activeId && <span className="ml-1 text-xs font-normal text-accent">(open)</span>}
+                </h3>
+                <div className="flex gap-3 text-sm">
+                  <Link href="/build" onClick={() => switchTo(p.id)} className="text-accent underline">
+                    Edit list
+                  </Link>
+                  <Link href="/survey" onClick={() => switchTo(p.id)} className="text-accent underline">
+                    {p.surveyDone ? "Edit survey" : "Take survey"}
+                  </Link>
+                  <Link href="/results" onClick={() => switchTo(p.id)} className="text-accent underline">
+                    Results
+                  </Link>
+                </div>
+              </div>
+              {p.likes.length === 0 ? (
+                <p className="mt-2 text-sm text-stone-500">No games yet.</p>
+              ) : (
+                <ol className="mt-2 space-y-0.5 text-sm">
+                  {p.likes.map((g, i) => (
+                    <li key={g.id}>
+                      <span className="text-stone-400">#{i + 1}</span> {g.name}
+                      {g.year !== null && <span className="text-stone-500"> ({g.year})</span>}
+                      {g.whyTags.length > 0 && <span className="text-stone-500"> — {g.whyTags.join(", ")}</span>}
+                    </li>
+                  ))}
+                </ol>
+              )}
+              <p className="mt-2 text-sm text-stone-500">
+                Survey: {p.surveyDone ? "answered" : "not answered"} · &ldquo;Not interested&rdquo;:{" "}
+                {p.dismissed.length} game{p.dismissed.length === 1 ? "" : "s"}
+                {p.dismissed.length > 0 && (
+                  <>
+                    {" "}
+                    <button
+                      onClick={() =>
+                        updateRoot((st) => ({ ...st, profiles: st.profiles.map((q) => (q.id === p.id ? { ...q, dismissed: [] } : q)) }))
+                      }
+                      className="text-accent underline"
+                    >
+                      clear
+                    </button>
+                  </>
+                )}
+              </p>
+            </li>
+          ))}
+        </ul>
       </section>
 
       <section className="rounded-lg border border-red-200 bg-white p-5">
         <h2 className="font-medium text-red-800">Delete account</h2>
         <p className="mt-2 text-sm text-stone-600">
-          This permanently deletes your account, your saved games, survey answers, and &ldquo;not interested&rdquo; list.
+          This permanently deletes your account and all of your profiles: their games, survey answers, and &ldquo;not interested&rdquo; lists.
           It cannot be undone.
         </p>
         <form action={delAction} className="mt-4 flex flex-wrap items-center gap-3">

@@ -11,7 +11,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
       )}
       <h1 className="text-4xl font-semibold tracking-tight">Find your next board game</h1>
       <p className="mt-4 text-lg text-stone-600">
-        Rank 3 to 10 games you love, answer a short survey about what you enjoy, and get recommendations that each say
+        Pick 1 to 10 games you love, answer a short survey about what you enjoy, and get recommendations that each say
         why they were picked.
       </p>
       <div className="mt-10 flex flex-col items-center gap-4">
